@@ -200,7 +200,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
       </div>
 
       {/* Nav List */}
-      <nav className="flex flex-col flex-1 min-h-0 pt-2 pb-3 px-3 overflow-y-auto">
+      <nav className="flex flex-col flex-1 min-h-0 pt-2 pb-3 px-2.5 overflow-y-auto">
         <ul className="flex flex-col gap-[5px] m-0 p-0 list-none">
           {NAV_ITEMS.map((item) => {
             if (item.to) {
@@ -212,7 +212,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
                     title={sidebarCollapsed ? item.label : undefined}
                     className={({ isActive }) =>
                       `flex items-center w-full min-h-[42px] rounded-[10px] border transition-colors ${
-                        sidebarCollapsed ? 'justify-center px-0' : 'gap-[12px] px-[12px]'
+                        sidebarCollapsed ? 'justify-center px-0' : 'gap-[9px] px-[10px]'
                       } ${
                         isActive
                           ? 'text-[#0d9488] bg-[var(--color-primary-soft)] border-[var(--color-primary-border)] font-bold'
@@ -240,7 +240,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
                   onClick={() => toggleGroup(item.id)}
                   title={sidebarCollapsed ? item.label : undefined}
                   className={`flex items-center w-full min-h-[42px] rounded-[10px] border transition-colors ${
-                    sidebarCollapsed ? 'justify-center px-0' : 'gap-[12px] px-[12px]'
+                    sidebarCollapsed ? 'justify-center px-0' : 'gap-[9px] px-[10px]'
                   } ${
                     isGroupActive
                       ? 'text-[#1d4ed8] dark:text-indigo-300 bg-indigo-50/70 dark:bg-indigo-950/40 border-indigo-100 dark:border-indigo-900 font-semibold'
@@ -252,7 +252,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
                   </span>
                   {!sidebarCollapsed && (
                     <>
-                      <span className="flex-1 min-w-0 text-left text-[12.5px] truncate">
+                      <span className="flex-1 min-w-0 text-left text-[12.5px] whitespace-nowrap">
                         {item.label}
                       </span>
                       <ChevronDown
@@ -272,7 +272,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
                         to={sub.to}
                         onClick={onCloseMobile}
                         className={({ isActive }) =>
-                          `flex items-center gap-[10px] min-h-[36px] ml-[18px] px-[10px] rounded-[8px] border text-[11.5px] transition-colors ${
+                          `flex items-center gap-[8px] min-h-[36px] ml-[14px] px-[9px] rounded-[8px] border text-[11.5px] transition-colors ${
                             isActive
                               ? 'text-[#0d9488] bg-[var(--color-primary-soft)] border-[var(--color-primary-border)] font-semibold'
                               : 'text-[var(--color-text-subtle)] border-transparent hover:text-[var(--color-text-main)] hover:bg-[var(--color-hover)] font-medium'

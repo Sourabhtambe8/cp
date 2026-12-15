@@ -601,7 +601,7 @@ export const DashboardPage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="p-3 flex flex-col gap-2.5 flex-1">
+              <div className="p-3 flex flex-col gap-2.5 flex-1 max-h-[560px] overflow-y-auto">
                 {pendingPayins.length === 0 ? (
                   <div className="flex-1 flex items-center justify-center text-[12.5px] text-[var(--color-text-muted)] py-16">
                     No pending pay-ins right now.
@@ -705,7 +705,7 @@ export const DashboardPage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="p-3 flex flex-col gap-2.5 flex-1">
+              <div className="p-3 flex flex-col gap-2.5 flex-1 max-h-[560px] overflow-y-auto">
                 {pendingPayouts.length === 0 ? (
                   <div className="flex-1 flex items-center justify-center text-[12.5px] text-[var(--color-text-muted)] py-16">
                     No pending payouts right now.
@@ -800,15 +800,15 @@ export const DashboardPage: React.FC = () => {
                               }`}
                             >
                               <span>{opt}</span>
-                              <span>
-                                {opt === 'All'
-                                  ? actionItems.length
-                                  : opt === 'Threads'
-                                  ? pendingThreads.length
-                                  : opt === 'Pay-In'
-                                  ? 0
-                                  : pendingThreads.filter((t) => t.type === 'PAYOUT').length}
-                              </span>
+                                <span>
+                                  {opt === 'All'
+                                    ? pendingThreads.length
+                                    : opt === 'Threads'
+                                    ? pendingThreads.length
+                                    : opt === 'Pay-In'
+                                    ? pendingThreads.filter((t) => t.type === 'PAYIN').length
+                                    : pendingThreads.filter((t) => t.type === 'PAYOUT').length}
+                                </span>
                             </button>
                           ))}
                         </div>
@@ -862,7 +862,7 @@ export const DashboardPage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="p-3 flex flex-col gap-3 flex-1">
+              <div className="p-3 flex flex-col gap-3 flex-1 max-h-[560px] overflow-y-auto">
                 {actionItems.length === 0 ? (
                   <div className="flex-1 flex items-center justify-center text-[12.5px] text-[var(--color-text-muted)] py-16">
                     No action-required items.
@@ -1031,6 +1031,8 @@ export const DashboardPage: React.FC = () => {
                   <option value="INR">INR</option>
                   <option value="USDT">USDT</option>
                   <option value="AED">AED</option>
+                  <option value="BDT">BDT</option>
+                  <option value="USD">USD</option>
                 </select>
               </div>
 
@@ -1044,8 +1046,12 @@ export const DashboardPage: React.FC = () => {
                   <option value="ALL">All Methods</option>
                   <option value="UPI">UPI</option>
                   <option value="IMPS">IMPS</option>
+                  <option value="NEFT">NEFT</option>
+                  <option value="RTGS">RTGS</option>
                   <option value="Bank Transfer">Bank Transfer</option>
+                  <option value="AANI">AANI</option>
                   <option value="Crypto TRC20">Crypto TRC20</option>
+                  <option value="Crypto ERC20">Crypto ERC20</option>
                 </select>
               </div>
 

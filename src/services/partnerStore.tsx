@@ -8,13 +8,16 @@ import {
   InventoryRecord,
   MetricSummary,
   NotificationItem,
+  PartnerUserSummary,
   PaymentMode,
   Portal,
+  PortalPayoutConfig,
   ReviewStatus,
   SupportThread,
   Transaction,
   TransactionType,
   UserType,
+  WebhookLog,
 } from '../types';
 import {
   INITIAL_BALANCE_REQUESTS,
@@ -27,6 +30,8 @@ import {
   INITIAL_PORTALS,
   INITIAL_THREADS,
   INITIAL_TRANSACTIONS,
+  INITIAL_USERS,
+  INITIAL_WEBHOOKS,
 } from '../data/mockData';
 
 export interface ToastMessage {
@@ -65,7 +70,9 @@ interface PartnerContextValue {
   workSeconds: number;
   metrics: MetricSummary;
   portals: Portal[];
+  users: PartnerUserSummary[];
   transactions: Transaction[];
+  webhooks: WebhookLog[];
   threads: SupportThread[];
   notifications: NotificationItem[];
   ledger: BalanceLedgerEntry[];
@@ -88,9 +95,26 @@ interface PartnerContextValue {
   createTransaction: (input: CreateTransactionInput) => Transaction;
   updateTransactionStatus: (txId: string, status: ReviewStatus, notes?: string) => void;
   resendWebhook: (txId: string) => void;
-  createPortal: (portal: Omit<Portal, 'id' | 'totalVolume' | 'transactionCount' | 'createdAt' | 'verified' | 'status'>) => Portal;
+  createPortal: (
+    portal: Omit<
+      Portal,
+      | 'id'
+      | 'totalVolume'
+      | 'transactionCount'
+      | 'createdAt'
+      | 'verified'
+      | 'status'
+      | 'currentLimit'
+      | 'usedLimit'
+      | 'apiKey'
+      | 'payoutConfig'
+    >
+  ) => Portal;
   togglePortalStatus: (portalId: string) => void;
   updatePortal: (portalId: string, patch: Partial<Portal>) => void;
+  rotatePortalKey: (portalId: string) => string;
+  allocatePortalLimit: (portalId: string, newLimit: number) => void;
+  updatePortalPayoutConfig: (portalId: string, config: PortalPayoutConfig) => void;
   generateLink: (input: Omit<GeneratedLink, 'id' | 'linkCode' | 'url' | 'status' | 'createdAt' | 'expiresAt'>) => GeneratedLink;
   revokeLink: (linkId: string) => void;
   sendThreadMessage: (threadId: string, text: string, attachmentName?: string) => void;
@@ -121,7 +145,9 @@ export const PartnerProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const [metrics, setMetrics] = useState<MetricSummary>(INITIAL_METRICS);
   const [portals, setPortals] = useState<Portal[]>(INITIAL_PORTALS);
+  const [users] = useState<PartnerUserSummary[]>(INITIAL_USERS);
   const [transactions, setTransactions] = useState<Transaction[]>(INITIAL_TRANSACTIONS);
+  const [webhooks, setWebhooks] = useState<WebhookLog[]>(INITIAL_WEBHOOKS);
   const [threads, setThreads] = useState<SupportThread[]>(INITIAL_THREADS);
   const [notifications, setNotifications] = useState<NotificationItem[]>(INITIAL_NOTIFICATIONS);
   const [ledger, setLedger] = useState<BalanceLedgerEntry[]>(INITIAL_LEDGER);
@@ -218,6 +244,7 @@ export const PartnerProvider: React.FC<{ children: React.ReactNode }> = ({ child
         paymentMode: input.paymentMode,
         utr: input.utr,
         category: input.category,
+        transactionStatus: status === 'Approved' ? 'Success' : status === 'Rejected' ? 'Failed' : 'Pending',
         reviewStatus: status,
         webhookStatus: status === 'Approved' ? 'Delivered' : 'Pending',
         userStatus: input.userType === 'Existing User' ? 'Verified' : 'Active',
@@ -279,6 +306,8 @@ export const PartnerProvider: React.FC<{ children: React.ReactNode }> = ({ child
           t.id === txId
             ? {
                 ...t,
+                transactionStatus:
+                  status === 'Approved' ? 'Success' : status === 'Rejected' ? 'Failed' : t.transactionStatus,
                 reviewStatus: status,
                 webhookStatus: nowApproved ? 'Delivered' : t.webhookStatus,
                 remarks: notes ? notes : t.remarks,
@@ -337,9 +366,24 @@ export const PartnerProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const resendWebhook = useCallback(
     (txId: string) => {
       const target = transactions.find((t) => t.id === txId);
+      const now = new Date().toISOString();
       setTransactions((prev) =>
         prev.map((t) =>
-          t.id === txId ? { ...t, webhookStatus: 'Delivered', updatedAt: new Date().toISOString() } : t
+          t.id === txId ? { ...t, webhookStatus: 'Delivered', updatedAt: now } : t
+        )
+      );
+      setWebhooks((prev) =>
+        prev.map((w) =>
+          w.transactionId === txId || w.id === txId
+            ? {
+                ...w,
+                webhookStatus: 'Delivered',
+                httpStatus: 200,
+                attempts: w.attempts + 1,
+                lastAttemptAt: now,
+                responseSnippet: '{"received":true,"ok":200}',
+              }
+            : w
         )
       );
       pushToast({
@@ -352,14 +396,38 @@ export const PartnerProvider: React.FC<{ children: React.ReactNode }> = ({ child
   );
 
   const createPortal = useCallback(
-    (input: Omit<Portal, 'id' | 'totalVolume' | 'transactionCount' | 'createdAt' | 'verified' | 'status'>): Portal => {
+    (
+      input: Omit<
+        Portal,
+        | 'id'
+        | 'totalVolume'
+        | 'transactionCount'
+        | 'createdAt'
+        | 'verified'
+        | 'status'
+        | 'currentLimit'
+        | 'usedLimit'
+        | 'apiKey'
+        | 'payoutConfig'
+      >
+    ): Portal => {
       const slug = input.name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
       const newPortal: Portal = {
         ...input,
         id: `portal-${Date.now()}`,
-        domain: input.domain || `${slug}.lazerpay.online`,
+        domain: input.domain || `${slug}.demo-cp.in`,
         verified: input.mode === 'Manual',
         status: 'Active',
+        currentLimit: 250000,
+        usedLimit: 0,
+        apiKey: `lp_pk_${slug.slice(0, 8)}_${Math.random().toString(36).slice(2, 12)}`,
+        payoutConfig: {
+          enabled: true,
+          allowedModes: ['UPI', 'IMPS'],
+          minPayout: input.minTransactionAmount,
+          maxPayout: 50000,
+          autoApproveLimit: 5000,
+        },
         totalVolume: 0,
         transactionCount: 0,
         createdAt: new Date().toISOString(),
@@ -391,6 +459,40 @@ export const PartnerProvider: React.FC<{ children: React.ReactNode }> = ({ child
     (portalId: string, patch: Partial<Portal>) => {
       setPortals((prev) => prev.map((p) => (p.id === portalId ? { ...p, ...patch } : p)));
       pushToast({ type: 'success', title: 'Portal Configuration Saved' });
+    },
+    [pushToast]
+  );
+
+  const rotatePortalKey = useCallback(
+    (portalId: string): string => {
+      const nextKey = `lp_pk_rot_${Math.random().toString(36).slice(2, 14)}`;
+      setPortals((prev) => prev.map((p) => (p.id === portalId ? { ...p, apiKey: nextKey } : p)));
+      pushToast({
+        type: 'warning',
+        title: 'Portal Key Rotated',
+        description: 'New API key issued; update your server credentials.',
+      });
+      return nextKey;
+    },
+    [pushToast]
+  );
+
+  const allocatePortalLimit = useCallback(
+    (portalId: string, newLimit: number) => {
+      setPortals((prev) => prev.map((p) => (p.id === portalId ? { ...p, currentLimit: newLimit } : p)));
+      pushToast({
+        type: 'success',
+        title: 'Limit Allocated',
+        description: `Portal limit updated to ₹${newLimit.toLocaleString('en-IN')}.`,
+      });
+    },
+    [pushToast]
+  );
+
+  const updatePortalPayoutConfig = useCallback(
+    (portalId: string, config: PortalPayoutConfig) => {
+      setPortals((prev) => prev.map((p) => (p.id === portalId ? { ...p, payoutConfig: config } : p)));
+      pushToast({ type: 'success', title: 'Payout Configuration Updated' });
     },
     [pushToast]
   );
@@ -545,6 +647,7 @@ export const PartnerProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setMetrics(INITIAL_METRICS);
     setPortals(INITIAL_PORTALS);
     setTransactions(INITIAL_TRANSACTIONS);
+    setWebhooks(INITIAL_WEBHOOKS);
     setThreads(INITIAL_THREADS);
     setNotifications(INITIAL_NOTIFICATIONS);
     setLedger(INITIAL_LEDGER);
@@ -567,7 +670,9 @@ export const PartnerProvider: React.FC<{ children: React.ReactNode }> = ({ child
       workSeconds,
       metrics,
       portals,
+      users,
       transactions,
+      webhooks,
       threads,
       notifications,
       ledger,
@@ -593,6 +698,9 @@ export const PartnerProvider: React.FC<{ children: React.ReactNode }> = ({ child
       createPortal,
       togglePortalStatus,
       updatePortal,
+      rotatePortalKey,
+      allocatePortalLimit,
+      updatePortalPayoutConfig,
       generateLink,
       revokeLink,
       sendThreadMessage,
@@ -612,7 +720,9 @@ export const PartnerProvider: React.FC<{ children: React.ReactNode }> = ({ child
       workSeconds,
       metrics,
       portals,
+      users,
       transactions,
+      webhooks,
       threads,
       notifications,
       ledger,
@@ -636,6 +746,9 @@ export const PartnerProvider: React.FC<{ children: React.ReactNode }> = ({ child
       createPortal,
       togglePortalStatus,
       updatePortal,
+      rotatePortalKey,
+      allocatePortalLimit,
+      updatePortalPayoutConfig,
       generateLink,
       revokeLink,
       sendThreadMessage,

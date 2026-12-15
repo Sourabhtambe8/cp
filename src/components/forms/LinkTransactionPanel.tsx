@@ -18,7 +18,7 @@ export const LinkTransactionPanel: React.FC<LinkTransactionPanelProps> = ({
   const { portals, currencies, generateLink, pushToast } = usePartner();
 
   const [txType, setTxType] = useState<'Pay In' | 'Pay Out'>('Pay In');
-  const [portalName, setPortalName] = useState<string>(portals[0]?.name ?? 'Amazon');
+  const [portalName, setPortalName] = useState<string>(portals[0]?.name ?? 'Alpha Payments');
   const [alias, setAlias] = useState<string>('');
   const [aliasTouched, setAliasTouched] = useState<boolean>(false);
   const [currency, setCurrency] = useState<CurrencyCode | ''>('INR');

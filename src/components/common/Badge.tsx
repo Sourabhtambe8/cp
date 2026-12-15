@@ -39,7 +39,7 @@ export const Badge: React.FC<BadgeProps> = ({ children, tone = 'neutral', dot = 
 
 export function statusTone(status: string): BadgeTone {
   const s = status.toLowerCase();
-  if (['approved', 'delivered', 'active', 'resolved', 'verified', 'settled', 'credit', 'payin'].includes(s)) {
+  if (['approved', 'delivered', 'active', 'resolved', 'verified', 'settled', 'credit', 'payin', 'success'].includes(s)) {
     return 'success';
   }
   if (['pending', 'action required', 'hold', 'cooling', 'retrying'].includes(s)) {
@@ -48,7 +48,7 @@ export function statusTone(status: string): BadgeTone {
   if (['rejected', 'failed', 'inactive', 'expired', 'revoked', 'exhausted', 'flagged', 'debit', 'payout'].includes(s)) {
     return 'danger';
   }
-  if (['automatic', 'auto'].includes(s)) return 'purple';
-  if (['manual'].includes(s)) return 'info';
+  if (['automatic', 'auto', 'under review'].includes(s)) return 'purple';
+  if (['manual', 'processing'].includes(s)) return 'info';
   return 'neutral';
 }

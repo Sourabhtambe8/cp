@@ -4,6 +4,7 @@ import { usePartner } from '../../services/partnerStore';
 import { Badge, statusTone } from '../../components/common/Badge';
 import { Button } from '../../components/common/Button';
 import { Modal } from '../../components/common/Modal';
+import { PaginationBar } from '../../components/common/PaginationBar';
 import { BalanceRequestLog, CurrencyCode, PaymentMode } from '../../types';
 import { exportToCsv } from '../../utils/exportCsv';
 import { formatCompactCurrency, formatCurrency, formatDateTime } from '../../utils/formatters';
@@ -12,6 +13,8 @@ export const BalanceRequestPage: React.FC = () => {
   const { balanceRequests, metrics, createBalanceRequest, pushToast } = usePartner();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'Pending' | 'Approved' | 'Rejected'>('ALL');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [modalOpen, setModalOpen] = useState(false);
 
   const [requestType, setRequestType] = useState<BalanceRequestLog['requestType']>('Balance Top-Up');
@@ -36,6 +39,11 @@ export const BalanceRequestPage: React.FC = () => {
         return true;
       }),
     [balanceRequests, search, statusFilter]
+  );
+
+  const paged = useMemo(
+    () => filtered.slice((page - 1) * pageSize, page * pageSize),
+    [filtered, page, pageSize]
   );
 
   const handleCreate = (e: React.FormEvent) => {
@@ -119,6 +127,15 @@ export const BalanceRequestPage: React.FC = () => {
             {balanceRequests.filter((r) => r.status === 'Pending').length}
           </div>
         </div>
+
+        <PaginationBar
+          total={filtered.length}
+          page={page}
+          pageSize={pageSize}
+          onPageChange={setPage}
+          onPageSizeChange={setPageSize}
+          itemLabel="requests"
+        />
       </div>
 
       {/* Table */}
@@ -167,7 +184,7 @@ export const BalanceRequestPage: React.FC = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--color-border)]">
-              {filtered.map((r) => (
+              {paged.map((r) => (
                 <tr key={r.id} className="hover:bg-[var(--color-hover)]">
                   <td className="py-3 px-4 font-bold text-[#1d4ed8]">{r.requestId}</td>
                   <td className="py-3 px-4 font-semibold">{r.requestType}</td>
@@ -192,6 +209,15 @@ export const BalanceRequestPage: React.FC = () => {
             </tbody>
           </table>
         </div>
+
+        <PaginationBar
+          total={filtered.length}
+          page={page}
+          pageSize={pageSize}
+          onPageChange={setPage}
+          onPageSizeChange={setPageSize}
+          itemLabel="requests"
+        />
       </div>
 
       <Modal

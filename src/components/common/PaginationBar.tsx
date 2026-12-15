@@ -26,7 +26,7 @@ export const PaginationBar: React.FC<PaginationBarProps> = ({
   const end = Math.min(total, safePage * pageSize);
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-t border-[var(--color-border)] text-[12px] text-[var(--color-text-muted)]">
+    <div className="flex flex-wrap items-center justify-between gap-3 px-4 pr-16 py-3 border-t border-[var(--color-border)] text-[12px] text-[var(--color-text-muted)]">
       <div>
         Showing <span className="font-semibold text-[var(--color-text-main)]">{start}</span> –{' '}
         <span className="font-semibold text-[var(--color-text-main)]">{end}</span> of{' '}

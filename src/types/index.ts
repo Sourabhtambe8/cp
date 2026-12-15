@@ -1,4 +1,14 @@
-export type CurrencyCode = 'INR' | 'USDT' | 'AED' | 'BDT' | 'PKR';
+export type CurrencyCode =
+  | 'INR'
+  | 'USDT'
+  | 'AED'
+  | 'BDT'
+  | 'PKR'
+  | 'USD'
+  | 'EUR'
+  | 'GBP'
+  | 'SGD'
+  | 'MYR';
 
 export type PaymentMode =
   | 'UPI'
@@ -12,9 +22,12 @@ export type PaymentMode =
 
 export type TransactionType = 'PAYIN' | 'PAYOUT';
 
+export type TransactionStatus = 'Pending' | 'Success' | 'Failed' | 'Processing';
+
 export type ReviewStatus =
   | 'Pending'
   | 'Approved'
+  | 'Under Review'
   | 'Hold'
   | 'Rejected'
   | 'Action Required';
@@ -24,6 +37,14 @@ export type WebhookStatus = 'Delivered' | 'Pending' | 'Failed' | 'Retrying';
 export type UserType = 'Existing User' | 'New User';
 
 export type PortalMode = 'Manual' | 'Automatic';
+
+export interface PortalPayoutConfig {
+  enabled: boolean;
+  allowedModes: PaymentMode[];
+  minPayout: number;
+  maxPayout: number;
+  autoApproveLimit: number;
+}
 
 export interface Portal {
   id: string;
@@ -40,6 +61,10 @@ export interface Portal {
   payoutCallbackUrl?: string;
   verifyUserCallbackUrl?: string;
   hsmSecurity: boolean;
+  currentLimit: number;
+  usedLimit: number;
+  apiKey: string;
+  payoutConfig: PortalPayoutConfig;
   totalVolume: number;
   transactionCount: number;
   createdAt: string;
@@ -62,6 +87,7 @@ export interface Transaction {
   paymentMode: PaymentMode;
   utr: string;
   category: 'Auto' | 'Manual';
+  transactionStatus: TransactionStatus;
   reviewStatus: ReviewStatus;
   webhookStatus: WebhookStatus;
   userStatus: 'Verified' | 'Active' | 'Flagged';
@@ -73,6 +99,29 @@ export interface Transaction {
   remarks?: string;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface WebhookLog {
+  id: string;
+  webhookId: string;
+  transactionId: string;
+  displayId: string;
+  type: TransactionType;
+  portalName: string;
+  portalDomain: string;
+  userId: string;
+  utr: string;
+  amount: number;
+  currency: CurrencyCode;
+  paymentMode: PaymentMode;
+  category: 'Auto' | 'Manual';
+  callbackUrl: string;
+  httpStatus: number;
+  attempts: number;
+  webhookStatus: WebhookStatus;
+  reviewStatus: ReviewStatus;
+  lastAttemptAt: string;
+  responseSnippet: string;
 }
 
 export interface ThreadMessage {
@@ -197,6 +246,10 @@ export interface NotificationItem {
 
 export interface PartnerUserSummary {
   userId: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  city: string;
   portalName: string;
   userType: UserType;
   repeatedUser: boolean;

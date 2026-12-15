@@ -6,6 +6,11 @@ const CURRENCY_SYMBOLS: Record<CurrencyCode, string> = {
   AED: 'AED ',
   BDT: '৳',
   PKR: 'Rs ',
+  USD: '$',
+  EUR: '€',
+  GBP: '£',
+  SGD: 'S$',
+  MYR: 'RM ',
 };
 
 export function formatCurrency(amount: number, currency: CurrencyCode = 'INR'): string {

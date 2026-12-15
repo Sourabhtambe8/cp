@@ -17,7 +17,7 @@ import { UserSummaryDrawer } from '../../components/modals/UserSummaryDrawer';
 import { ReviewStatus, Transaction } from '../../types';
 import { formatCompactCurrency, formatDateTime } from '../../utils/formatters';
 
-const ALL_STATUSES: ReviewStatus[] = ['Pending', 'Approved', 'Hold', 'Rejected', 'Action Required'];
+const ALL_STATUSES: ReviewStatus[] = ['Pending', 'Approved', 'Under Review', 'Hold', 'Rejected', 'Action Required'];
 
 export const FundsReportPage: React.FC = () => {
   const { transactions, portals, updateTransactionStatus, pushToast } = usePartner();
@@ -193,8 +193,12 @@ export const FundsReportPage: React.FC = () => {
               <option value="ALL">All modes</option>
               <option value="UPI">UPI</option>
               <option value="IMPS">IMPS</option>
+              <option value="NEFT">NEFT</option>
+              <option value="RTGS">RTGS</option>
               <option value="Bank Transfer">Bank Transfer</option>
+              <option value="AANI">AANI</option>
               <option value="Crypto TRC20">Crypto TRC20</option>
+              <option value="Crypto ERC20">Crypto ERC20</option>
             </select>
           </div>
 

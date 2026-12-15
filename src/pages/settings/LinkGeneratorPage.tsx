@@ -6,6 +6,7 @@ import { Badge, statusTone } from '../../components/common/Badge';
 import { Button } from '../../components/common/Button';
 import { CopyButton } from '../../components/common/CopyButton';
 import { Modal } from '../../components/common/Modal';
+import { PaginationBar } from '../../components/common/PaginationBar';
 import { GeneratedLink } from '../../types';
 import { formatDateTime } from '../../utils/formatters';
 
@@ -13,6 +14,8 @@ export const LinkGeneratorPage: React.FC = () => {
   const { links, revokeLink } = usePartner();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'Active' | 'Used' | 'Expired' | 'Revoked'>('ALL');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [qrLink, setQrLink] = useState<GeneratedLink | null>(null);
 
   const filtered = useMemo(
@@ -33,6 +36,11 @@ export const LinkGeneratorPage: React.FC = () => {
     [links, search, statusFilter]
   );
 
+  const paged = useMemo(
+    () => filtered.slice((page - 1) * pageSize, page * pageSize),
+    [filtered, page, pageSize]
+  );
+
   return (
     <div className="flex flex-col gap-5">
       <div className="flex items-center gap-3">
@@ -45,6 +53,15 @@ export const LinkGeneratorPage: React.FC = () => {
             Generate shareable Pay-In / Pay-Out checkout links and manage active links.
           </p>
         </div>
+
+        <PaginationBar
+          total={filtered.length}
+          page={page}
+          pageSize={pageSize}
+          onPageChange={setPage}
+          onPageSizeChange={setPageSize}
+          itemLabel="links"
+        />
       </div>
 
       {/* Same exact Transaction Configuration form as Dashboard Link Transaction */}
@@ -100,7 +117,7 @@ export const LinkGeneratorPage: React.FC = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--color-border)]">
-              {filtered.map((l) => (
+              {paged.map((l) => (
                 <tr key={l.id} className="hover:bg-[var(--color-hover)]">
                   <td className="py-3 px-4">
                     <div className="font-bold text-[#1d4ed8]">{l.linkCode}</div>
@@ -154,6 +171,15 @@ export const LinkGeneratorPage: React.FC = () => {
             </tbody>
           </table>
         </div>
+
+        <PaginationBar
+          total={filtered.length}
+          page={page}
+          pageSize={pageSize}
+          onPageChange={setPage}
+          onPageSizeChange={setPageSize}
+          itemLabel="links"
+        />
       </div>
 
       <Modal

@@ -23,7 +23,7 @@ import { Transaction } from '../../types';
 import { formatCompactCurrency, formatDateTime } from '../../utils/formatters';
 
 export const ResendWebhookPage: React.FC = () => {
-  const { transactions, portals, resendWebhook } = usePartner();
+  const { transactions, webhooks, portals, resendWebhook } = usePartner();
 
   const [tab, setTab] = useState<'PAYIN' | 'PAYOUT'>('PAYIN');
   const [selectedPortal, setSelectedPortal] = useState<string>('ALL');
@@ -315,69 +315,77 @@ export const ResendWebhookPage: React.FC = () => {
                 <th className="py-3 px-3 font-bold">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[var(--color-border)]">
-              {paged.length === 0 ? (
-                <tr>
-                  <td colSpan={9}>
-                    <EmptyState
-                      icon={<FileSpreadsheet className="w-6 h-6" />}
-                      title="No records found"
-                      description="There are no transactions available for this view."
-                    />
-                  </td>
-                </tr>
-              ) : (
-                paged.map((tx) => (
-                  <tr
-                    key={tx.id}
-                    onClick={() => setSelectedTx(tx)}
-                    className="hover:bg-[var(--color-hover)] cursor-pointer"
-                  >
-                    <td className="py-3 px-3 font-bold text-[#1d4ed8]">{tx.displayId}</td>
-                    <td className="py-3 px-3 font-mono text-[11.5px]">{tx.utr}</td>
-                    <td className="py-3 px-3">
-                      <div className="font-semibold">{tx.portalDomain}</div>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setSelectedUserId(tx.userId);
-                        }}
-                        className="text-[11px] text-[#1d4ed8] hover:underline"
-                      >
-                        {tx.userId}
-                      </button>
-                    </td>
-                    <td className="py-3 px-3 font-bold tabular-nums">
-                      {formatCompactCurrency(tx.amount, tx.currency)}{' '}
-                      <span className="text-[11px] font-normal text-[var(--color-text-muted)]">{tx.currency}</span>
-                    </td>
-                    <td className="py-3 px-3">
-                      <Badge tone={statusTone(tx.category)}>{tx.paymentMode} · {tx.category}</Badge>
-                    </td>
-                    <td className="py-3 px-3">
-                      <Badge tone={statusTone(tx.webhookStatus)} dot>
-                        {tx.webhookStatus}
-                      </Badge>
-                    </td>
-                    <td className="py-3 px-3">
-                      <Badge tone={statusTone(tx.reviewStatus)}>{tx.reviewStatus}</Badge>
-                    </td>
-                    <td className="py-3 px-3 text-[11.5px] whitespace-nowrap">{formatDateTime(tx.createdAt)}</td>
-                    <td className="py-3 px-3" onClick={(e) => e.stopPropagation()}>
-                      <Button
-                        size="xs"
-                        variant={tx.webhookStatus === 'Failed' ? 'primary' : 'secondary'}
-                        icon={tx.webhookStatus === 'Failed' ? <Send className="w-3 h-3" /> : <RefreshCw className="w-3 h-3" />}
-                        onClick={() => resendWebhook(tx.id)}
-                      >
-                        Resend
-                      </Button>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
+                <tbody className="divide-y divide-[var(--color-border)]">
+                  {paged.length === 0 ? (
+                    <tr>
+                      <td colSpan={9}>
+                        <EmptyState
+                          icon={<FileSpreadsheet className="w-6 h-6" />}
+                          title="No records found"
+                          description="There are no transactions available for this view."
+                        />
+                      </td>
+                    </tr>
+                  ) : (
+                    paged.map((tx) => {
+                      const wh = webhooks.find((w) => w.transactionId === tx.id);
+                      return (
+                        <tr
+                          key={tx.id}
+                          onClick={() => setSelectedTx(tx)}
+                          className="hover:bg-[var(--color-hover)] cursor-pointer"
+                        >
+                          <td className="py-3 px-3 font-bold text-[#1d4ed8]">{tx.displayId}</td>
+                          <td className="py-3 px-3 font-mono text-[11.5px]">{tx.utr}</td>
+                          <td className="py-3 px-3">
+                            <div className="font-semibold">{tx.portalDomain}</div>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSelectedUserId(tx.userId);
+                              }}
+                              className="text-[11px] text-[#1d4ed8] hover:underline"
+                            >
+                              {tx.userId}
+                            </button>
+                          </td>
+                          <td className="py-3 px-3 font-bold tabular-nums">
+                            {formatCompactCurrency(tx.amount, tx.currency)}{' '}
+                            <span className="text-[11px] font-normal text-[var(--color-text-muted)]">{tx.currency}</span>
+                          </td>
+                          <td className="py-3 px-3">
+                            <Badge tone={statusTone(tx.category)}>{tx.paymentMode} · {tx.category}</Badge>
+                          </td>
+                          <td className="py-3 px-3">
+                            <Badge tone={statusTone(tx.webhookStatus)} dot>
+                              {tx.webhookStatus}
+                            </Badge>
+                            {wh && (
+                              <div className="text-[10.5px] font-mono text-[var(--color-text-muted)] mt-0.5">
+                                HTTP {wh.httpStatus || '—'} · {wh.attempts} try
+                              </div>
+                            )}
+                          </td>
+                          <td className="py-3 px-3">
+                            <Badge tone={statusTone(tx.reviewStatus)}>{tx.reviewStatus}</Badge>
+                          </td>
+                          <td className="py-3 px-3 text-[11.5px] whitespace-nowrap">{formatDateTime(tx.createdAt)}</td>
+                          <td className="py-3 px-3" onClick={(e) => e.stopPropagation()}>
+                            <Button
+                              size="xs"
+                              variant={tx.webhookStatus === 'Failed' ? 'primary' : 'secondary'}
+                              icon={tx.webhookStatus === 'Failed' ? <Send className="w-3 h-3" /> : <RefreshCw className="w-3 h-3" />}
+                              onClick={() => resendWebhook(tx.id)}
+                            >
+                              Resend
+                            </Button>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
           </table>
         </div>
 

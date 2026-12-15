@@ -24,15 +24,13 @@ interface SelfKioskModalProps {
   onClose: () => void;
 }
 
-const EXISTING_USERS = ['USR-4821', 'USR-7730', 'USR-9124', 'USR-3319', 'USR-5510'];
-
 export const SelfKioskModal: React.FC<SelfKioskModalProps> = ({
   open,
   initialType,
   initialCurrency = 'INR',
   onClose,
 }) => {
-  const { portals, currencies, createTransaction, pushToast } = usePartner();
+  const { portals, users, currencies, createTransaction, pushToast } = usePartner();
 
   const [step, setStep] = useState<'form' | 'confirm' | 'result'>('form');
   const [txType, setTxType] = useState<TransactionType>(initialType);
@@ -277,7 +275,7 @@ export const SelfKioskModal: React.FC<SelfKioskModalProps> = ({
                       if (ut === 'New User') {
                         setUserId(`USR-${Math.floor(8000 + Math.random() * 1999)}`);
                       } else {
-                        setUserId(EXISTING_USERS[0]);
+                        setUserId(users[0]?.userId ?? 'USR-4821');
                       }
                     }}
                     className={`h-9 rounded-lg border text-[12px] font-semibold ${
@@ -320,9 +318,9 @@ export const SelfKioskModal: React.FC<SelfKioskModalProps> = ({
                   onChange={(e) => setUserId(e.target.value)}
                   className="w-full h-10 px-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-card)] text-[13px]"
                 >
-                  {EXISTING_USERS.map((u) => (
-                    <option key={u} value={u}>
-                      {u} (Verified)
+                  {users.map((u) => (
+                    <option key={u.userId} value={u.userId}>
+                      {u.userId} — {u.fullName} ({u.kycStatus})
                     </option>
                   ))}
                 </select>

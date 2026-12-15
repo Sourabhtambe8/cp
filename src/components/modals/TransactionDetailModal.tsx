@@ -117,7 +117,10 @@ export const TransactionDetailModal: React.FC<TransactionDetailModalProps> = ({
             </div>
           </div>
           <div className="flex flex-col items-end gap-1.5">
-            <Badge tone={statusTone(transaction.reviewStatus)} dot>
+            <Badge tone={statusTone(transaction.transactionStatus)} dot>
+              Tx: {transaction.transactionStatus}
+            </Badge>
+            <Badge tone={statusTone(transaction.reviewStatus)}>
               Review: {transaction.reviewStatus}
             </Badge>
             <Badge tone={statusTone(transaction.webhookStatus)}>

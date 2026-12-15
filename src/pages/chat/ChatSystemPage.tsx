@@ -31,7 +31,7 @@ export const ChatSystemPage: React.FC = () => {
   const [fundType, setFundType] = useState<'ALL' | 'PAYIN' | 'PAYOUT'>('ALL');
   const [selectedThreadId, setSelectedThreadId] = useState<string | null>(threads[0]?.id ?? null);
   const [draft, setDraft] = useState('');
-  const [showInfoPanel, setShowInfoPanel] = useState(false);
+  const [showInfoPanel, setShowInfoPanel] = useState(true);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [inspectTx, setInspectTx] = useState<Transaction | null>(null);
 
@@ -392,36 +392,86 @@ export const ChatSystemPage: React.FC = () => {
         )}
       </div>
 
-      {/* Right Info Panel */}
+      {/* Right Info Panel: Transaction Details & Fund Details */}
       {activeThread && showInfoPanel && (
-        <div className="w-full lg:w-[290px] border-t lg:border-t-0 lg:border-l border-[var(--color-border)] p-4 flex flex-col gap-3 bg-[var(--color-bg-surface)]">
-          <h3 className="text-[13px] font-bold uppercase tracking-wider text-[var(--color-text-muted)]">
-            Thread Details
+        <div className="w-full lg:w-[310px] border-t lg:border-t-0 lg:border-l border-[var(--color-border)] p-4 flex flex-col gap-3 bg-[var(--color-bg-surface)] overflow-y-auto">
+          <h3 className="text-[12px] font-bold uppercase tracking-wider text-[var(--color-text-muted)]">
+            Transaction Details
           </h3>
-          <div className="p-3 rounded-xl bg-[var(--color-bg-card)] border border-[var(--color-border)] text-[12.5px] flex flex-col gap-2">
+          <div className="p-3 rounded-xl bg-[var(--color-bg-card)] border border-[var(--color-border)] text-[12px] flex flex-col gap-2">
             <div className="flex justify-between">
               <span className="text-[var(--color-text-muted)]">Thread Code</span>
-              <span className="font-bold">{activeThread.threadCode}</span>
+              <span className="font-bold text-[#1d4ed8]">{activeThread.threadCode}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-[var(--color-text-muted)]">Transaction</span>
+              <span className="text-[var(--color-text-muted)]">Transaction ID</span>
               <span className="font-bold">{activeThread.transactionId}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-[var(--color-text-muted)]">Amount</span>
-              <span className="font-extrabold">
-                {formatCompactCurrency(activeThread.amount, activeThread.currency)}
-              </span>
             </div>
             <div className="flex justify-between">
               <span className="text-[var(--color-text-muted)]">Portal</span>
               <span className="font-semibold">{activeThread.portalName}</span>
             </div>
+            {linkedTx && (
+              <>
+                <div className="flex justify-between">
+                  <span className="text-[var(--color-text-muted)]">User ID</span>
+                  <span className="font-bold">{linkedTx.userId}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-[var(--color-text-muted)]">UTR / Ref</span>
+                  <span className="font-mono text-[11px]">{linkedTx.utr}</span>
+                </div>
+                <div className="flex justify-between items-center">
+                  <span className="text-[var(--color-text-muted)]">Tx Status</span>
+                  <Badge tone={statusTone(linkedTx.transactionStatus)}>{linkedTx.transactionStatus}</Badge>
+                </div>
+              </>
+            )}
+          </div>
+
+          <h3 className="text-[12px] font-bold uppercase tracking-wider text-[var(--color-text-muted)] pt-1">
+            Fund Details
+          </h3>
+          <div className="p-3 rounded-xl bg-[var(--color-bg-card)] border border-[var(--color-border)] text-[12px] flex flex-col gap-2">
+            <div className="flex justify-between">
+              <span className="text-[var(--color-text-muted)]">Amount</span>
+              <span className="font-extrabold tabular-nums">
+                {formatCompactCurrency(activeThread.amount, activeThread.currency)}
+              </span>
+            </div>
+            {linkedTx && (
+              <>
+                <div className="flex justify-between">
+                  <span className="text-[var(--color-text-muted)]">Converted (INR)</span>
+                  <span className="font-bold tabular-nums">₹{linkedTx.convertedAmount.toLocaleString('en-IN')}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-[var(--color-text-muted)]">Payment Mode</span>
+                  <span className="font-semibold">{linkedTx.paymentMode}</span>
+                </div>
+                <div className="flex justify-between items-center">
+                  <span className="text-[var(--color-text-muted)]">Review Status</span>
+                  <Badge tone={statusTone(linkedTx.reviewStatus)}>{linkedTx.reviewStatus}</Badge>
+                </div>
+                <div className="flex justify-between items-center">
+                  <span className="text-[var(--color-text-muted)]">Webhook</span>
+                  <Badge tone={statusTone(linkedTx.webhookStatus)}>{linkedTx.webhookStatus}</Badge>
+                </div>
+                <div className="pt-1 border-t border-[var(--color-border)]">
+                  <div className="text-[11px] text-[var(--color-text-muted)]">
+                    {linkedTx.inventoryDetails ? 'Inventory Pool' : 'Beneficiary Account'}
+                  </div>
+                  <div className="font-mono text-[11px] mt-0.5 break-all">
+                    {linkedTx.inventoryDetails || linkedTx.beneficiaryAccount || 'Standard Nodal Pool'}
+                  </div>
+                </div>
+              </>
+            )}
           </div>
 
           {linkedTx && (
             <Button size="sm" variant="secondary" onClick={() => setInspectTx(linkedTx)}>
-              Inspect Transaction
+              Inspect Full Transaction
             </Button>
           )}
 

@@ -40,7 +40,7 @@ export const AppShell: React.FC = () => {
 
       <div className="flex flex-1 min-w-0">
         <Sidebar mobileOpen={mobileMenuOpen} onCloseMobile={() => setMobileMenuOpen(false)} />
-        <main className="flex-1 min-w-0 p-4 pb-20 lg:p-6">
+        <main className="flex-1 min-w-0 p-4 pb-24 lg:p-6 lg:pb-24">
           <Outlet />
         </main>
       </div>

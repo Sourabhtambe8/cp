@@ -30,8 +30,8 @@ export const BalanceReportPage: React.FC = () => {
   const [currencyFilter, setCurrencyFilter] = useState('ALL');
   const [methodFilter, setMethodFilter] = useState('ALL');
   const [datePreset, setDatePreset] = useState<'Custom' | 'Month' | 'Year'>('Custom');
-  const [fromDate, setFromDate] = useState('2026-11-11');
-  const [toDate, setToDate] = useState('2026-12-11');
+  const [fromDate, setFromDate] = useState('2026-11-20');
+  const [toDate, setToDate] = useState('2026-12-15');
   const [search, setSearch] = useState('');
   const [sortKey, setSortKey] = useState<SortKey>('transactionDate');
   const [sortAsc, setSortAsc] = useState(false);
@@ -107,8 +107,8 @@ export const BalanceReportPage: React.FC = () => {
     setCurrencyFilter('ALL');
     setMethodFilter('ALL');
     setDatePreset('Custom');
-    setFromDate('2026-11-11');
-    setToDate('2026-12-11');
+    setFromDate('2026-11-20');
+    setToDate('2026-12-15');
     setSearch('');
     setPage(1);
   };
@@ -242,6 +242,8 @@ export const BalanceReportPage: React.FC = () => {
               <option value="INR">INR</option>
               <option value="USDT">USDT</option>
               <option value="AED">AED</option>
+              <option value="BDT">BDT</option>
+              <option value="USD">USD</option>
             </select>
           </div>
 
@@ -257,7 +259,10 @@ export const BalanceReportPage: React.FC = () => {
               <option value="ALL">All</option>
               <option value="UPI">UPI</option>
               <option value="IMPS">IMPS</option>
+              <option value="NEFT">NEFT</option>
+              <option value="RTGS">RTGS</option>
               <option value="Bank Transfer">Bank Transfer</option>
+              <option value="AANI">AANI</option>
               <option value="Crypto TRC20">Crypto TRC20</option>
             </select>
           </div>

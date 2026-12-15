@@ -11,25 +11,30 @@ interface UserSummaryDrawerProps {
 }
 
 export const UserSummaryDrawer: React.FC<UserSummaryDrawerProps> = ({ userId, onClose }) => {
-  const { transactions } = usePartner();
+  const { transactions, users } = usePartner();
+
+  const userProfile = useMemo(
+    () => (userId ? users.find((u) => u.userId === userId) ?? null : null),
+    [userId, users]
+  );
 
   const userTxs = useMemo(
     () => (userId ? transactions.filter((t) => t.userId === userId) : []),
     [transactions, userId]
   );
 
-  const totalPayin = userTxs
-    .filter((t) => t.type === 'PAYIN')
-    .reduce((acc, t) => acc + t.convertedAmount, 0);
-  const totalPayout = userTxs
-    .filter((t) => t.type === 'PAYOUT')
-    .reduce((acc, t) => acc + t.convertedAmount, 0);
+  const totalPayin =
+    userProfile?.totalPayins ??
+    userTxs.filter((t) => t.type === 'PAYIN').reduce((acc, t) => acc + t.convertedAmount, 0);
+  const totalPayout =
+    userProfile?.totalPayouts ??
+    userTxs.filter((t) => t.type === 'PAYOUT').reduce((acc, t) => acc + t.convertedAmount, 0);
 
   return (
     <Drawer
       open={!!userId}
       onClose={onClose}
-      title={userId ? `User ${userId}` : 'User Details'}
+      title={userProfile ? `${userProfile.fullName} (${userId})` : userId ? `User ${userId}` : 'User Details'}
       subtitle="Partner customer activity & verification summary"
     >
       {userId && (
@@ -39,16 +44,20 @@ export const UserSummaryDrawer: React.FC<UserSummaryDrawerProps> = ({ userId, on
               <User className="w-5 h-5" />
             </div>
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2">
-                <span className="text-[14px] font-bold">{userId}</span>
-                <Badge tone="success">
-                  <ShieldCheck className="w-3 h-3" /> Verified
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[14px] font-bold">{userProfile?.fullName || userId}</span>
+                <Badge tone={statusTone(userProfile?.kycStatus || 'Verified')}>
+                  <ShieldCheck className="w-3 h-3" /> {userProfile?.kycStatus || 'Verified'}
                 </Badge>
               </div>
               <div className="text-[11.5px] text-[var(--color-text-muted)] mt-0.5">
-                {userTxs.length > 1 ? 'Repeated User' : userTxs[0]?.userType ?? 'Existing User'} ·{' '}
-                {userTxs[0]?.portalName ?? 'Amazon'}
+                {userProfile?.userType ?? 'Existing User'} · {userProfile?.portalName ?? userTxs[0]?.portalName ?? 'Alpha Payments'}
               </div>
+              {userProfile && (
+                <div className="text-[11px] text-[var(--color-text-muted)] mt-1">
+                  {userProfile.email} · {userProfile.city} · Risk: <strong>{userProfile.riskScore}</strong>
+                </div>
+              )}
             </div>
           </div>
 
