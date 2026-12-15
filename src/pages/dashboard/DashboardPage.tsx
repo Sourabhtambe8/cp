@@ -238,7 +238,7 @@ export const DashboardPage: React.FC = () => {
 
   const pageHeading =
     activeView === 'self'
-      ? 'Self Kiosk'
+      ? 'Self Kiosk Transaction'
       : activeView === 'live'
       ? 'Live Status'
       : activeView === 'pending-payins'
@@ -288,12 +288,18 @@ export const DashboardPage: React.FC = () => {
         <h1 className="text-[22px] font-bold text-[var(--color-text-main)] tracking-tight">{pageHeading}</h1>
 
         <div className="flex items-center gap-2.5 relative">
-          {linkDrawerOpen && (
+          {(linkDrawerOpen || activeView === 'self') && (
             <button
               type="button"
-              onClick={() => setLinkDrawerOpen(false)}
-              aria-label="Collapse Link Transaction"
-              className="w-9 h-9 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-card)] inline-flex items-center justify-center hover:bg-[var(--color-hover)]"
+              onClick={() => {
+                if (linkDrawerOpen) {
+                  setLinkDrawerOpen(false);
+                } else {
+                  setActiveView('live');
+                }
+              }}
+              aria-label={linkDrawerOpen ? 'Collapse Link Transaction' : 'Back to Live Status'}
+              className="w-9 h-9 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-card)] inline-flex items-center justify-center hover:bg-[var(--color-hover)] text-[var(--color-text-main)] shadow-xs"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
@@ -371,7 +377,8 @@ export const DashboardPage: React.FC = () => {
       {linkDrawerOpen && <LinkTransactionPanel onClose={() => setLinkDrawerOpen(false)} />}
 
       {/* 4 Top View Selector Cards matching step_24_shot_1.png */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
+      {activeView !== 'self' && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
         <button
           type="button"
           onClick={() => {
@@ -494,6 +501,7 @@ export const DashboardPage: React.FC = () => {
           </div>
         </button>
       </div>
+      )}
 
       {activeView === 'self' ? (
         <SelfKioskView
