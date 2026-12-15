@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ArrowDownLeft,
   ArrowUpDown,
@@ -22,14 +22,14 @@ import { Badge, statusTone } from '../../components/common/Badge';
 import { Button } from '../../components/common/Button';
 import { PaginationBar } from '../../components/common/PaginationBar';
 import { LinkTransactionPanel } from '../../components/forms/LinkTransactionPanel';
-import { SelfKioskModal } from '../../components/modals/SelfKioskModal';
+import { SelfKioskView } from '../../components/forms/SelfKioskView';
 import { TransactionDetailModal } from '../../components/modals/TransactionDetailModal';
 import { UserSummaryDrawer } from '../../components/modals/UserSummaryDrawer';
 import { CurrencyCode, Transaction, TransactionType } from '../../types';
 import { exportToCsv } from '../../utils/exportCsv';
 import { formatCompactCurrency, formatDateTime } from '../../utils/formatters';
 
-type ActiveView = 'live' | 'pending-payins' | 'pending-payouts' | 'action-required';
+type ActiveView = 'live' | 'pending-payins' | 'pending-payouts' | 'action-required' | 'self';
 type SortMode = 'newest' | 'oldest' | 'amount-desc' | 'amount-asc';
 
 const SORT_LABELS: Record<SortMode, string> = {
@@ -53,15 +53,38 @@ function sortItems<T extends { createdAt: string; amount: number }>(items: T[], 
 export const DashboardPage: React.FC = () => {
   const { transactions, threads, portals, updateThreadStatus, updateTransactionStatus, pushToast } = usePartner();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
 
-  const [activeView, setActiveView] = useState<ActiveView>('live');
+  const urlView = searchParams.get('activeView') as ActiveView | null;
+  const activeView: ActiveView =
+    urlView && ['live', 'pending-payins', 'pending-payouts', 'action-required', 'self'].includes(urlView)
+      ? urlView
+      : 'live';
+  const selfType: TransactionType = searchParams.get('type')?.toLowerCase() === 'payout' ? 'PAYOUT' : 'PAYIN';
+  const selfCurrency: CurrencyCode = (searchParams.get('currency')?.toUpperCase() as CurrencyCode) || 'INR';
+
+  const setActiveView = (next: ActiveView) => {
+    if (next === 'live') {
+      setSearchParams({ activeView: 'live' });
+    } else if (next === 'self') {
+      setSearchParams({ activeView: 'self', type: selfType.toLowerCase(), currency: selfCurrency });
+    } else {
+      setSearchParams({ activeView: next });
+    }
+  };
+
+  const openSelfKiosk = (type: TransactionType, currency: CurrencyCode) => {
+    setSelfKioskMenuOpen(false);
+    setLinkDrawerOpen(false);
+    setSearchParams({
+      activeView: 'self',
+      type: type.toLowerCase(),
+      currency,
+    });
+  };
+
   const [linkDrawerOpen, setLinkDrawerOpen] = useState(false);
   const [selfKioskMenuOpen, setSelfKioskMenuOpen] = useState(false);
-  const [kioskModal, setKioskModal] = useState<{ open: boolean; type: TransactionType; currency: CurrencyCode }>({
-    open: false,
-    type: 'PAYIN',
-    currency: 'INR',
-  });
 
   const [autoRefreshSec, setAutoRefreshSec] = useState<string>('');
   const [lastUpdated, setLastUpdated] = useState<string>(
@@ -214,7 +237,9 @@ export const DashboardPage: React.FC = () => {
   );
 
   const pageHeading =
-    activeView === 'live'
+    activeView === 'self'
+      ? 'Self Kiosk'
+      : activeView === 'live'
       ? 'Live Status'
       : activeView === 'pending-payins'
       ? 'Pending Pay-Ins'
@@ -303,20 +328,14 @@ export const DashboardPage: React.FC = () => {
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
-                    onClick={() => {
-                      setSelfKioskMenuOpen(false);
-                      setKioskModal({ open: true, type: 'PAYIN', currency: 'INR' });
-                    }}
+                    onClick={() => openSelfKiosk('PAYIN', 'INR')}
                     className="h-9 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 text-[12.5px] font-bold transition-colors"
                   >
                     Pay In
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      setSelfKioskMenuOpen(false);
-                      setKioskModal({ open: true, type: 'PAYOUT', currency: 'INR' });
-                    }}
+                    onClick={() => openSelfKiosk('PAYOUT', 'INR')}
                     className="h-9 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300 text-[12.5px] font-bold transition-colors"
                   >
                     Pay Out
@@ -329,20 +348,14 @@ export const DashboardPage: React.FC = () => {
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
-                    onClick={() => {
-                      setSelfKioskMenuOpen(false);
-                      setKioskModal({ open: true, type: 'PAYIN', currency: 'USDT' });
-                    }}
+                    onClick={() => openSelfKiosk('PAYIN', 'USDT')}
                     className="h-8 rounded-lg border border-[var(--color-border)] hover:bg-[var(--color-hover)] text-[12px] font-semibold"
                   >
                     USDT Pay In
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      setSelfKioskMenuOpen(false);
-                      setKioskModal({ open: true, type: 'PAYOUT', currency: 'USDT' });
-                    }}
+                    onClick={() => openSelfKiosk('PAYOUT', 'USDT')}
                     className="h-8 rounded-lg border border-[var(--color-border)] hover:bg-[var(--color-hover)] text-[12px] font-semibold"
                   >
                     USDT Pay Out
@@ -482,7 +495,15 @@ export const DashboardPage: React.FC = () => {
         </button>
       </div>
 
-      {activeView === 'live' ? (
+      {activeView === 'self' ? (
+        <SelfKioskView
+          type={selfType}
+          currency={selfCurrency}
+          onChangeParams={(nextType, nextCurrency) => openSelfKiosk(nextType, nextCurrency)}
+          onBackToLive={() => setActiveView('live')}
+          onInspectTransaction={(tx) => setSelectedTx(tx)}
+        />
+      ) : activeView === 'live' ? (
         <>
           {/* Refresh Controls Bar */}
           <div className="flex flex-wrap items-center justify-end gap-3 text-[12.5px]">
@@ -1201,13 +1222,6 @@ export const DashboardPage: React.FC = () => {
           </div>
         </div>
       )}
-
-      <SelfKioskModal
-        open={kioskModal.open}
-        initialType={kioskModal.type}
-        initialCurrency={kioskModal.currency}
-        onClose={() => setKioskModal((m) => ({ ...m, open: false }))}
-      />
 
       <TransactionDetailModal
         transaction={selectedTx}
