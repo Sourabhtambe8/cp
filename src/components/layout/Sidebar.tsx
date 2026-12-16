@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import {
   ArrowLeftRight,
@@ -341,10 +341,61 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
     }
   }, [location.pathname, navItems]);
 
-  const toggleGroup = (id: string) => {
+  // Hover flyout dropdown state when sidebar is collapsed
+  const [flyout, setFlyout] = useState<{ item: NavGroup; top: number; left: number } | null>(null);
+  const closeTimerRef = useRef<number | null>(null);
+
+  const cancelCloseFlyout = () => {
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+  };
+
+  const openFlyout = (item: NavGroup, targetEl: HTMLElement) => {
+    if (!sidebarCollapsed || mobileOpen) return;
+    cancelCloseFlyout();
+    const rect = targetEl.getBoundingClientRect();
+    const estimatedHeight = item.children ? item.children.length * 40 + 56 : 44;
+    const maxTop = Math.max(78, window.innerHeight - estimatedHeight - 12);
+    setFlyout({
+      item,
+      top: Math.max(78, Math.min(rect.top, maxTop)),
+      left: rect.right + 8,
+    });
+  };
+
+  const scheduleCloseFlyout = () => {
+    cancelCloseFlyout();
+    closeTimerRef.current = window.setTimeout(() => {
+      setFlyout(null);
+    }, 130);
+  };
+
+  useEffect(() => {
+    if (!sidebarCollapsed) {
+      setFlyout(null);
+    }
+  }, [sidebarCollapsed]);
+
+  useEffect(() => {
+    setFlyout(null);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    return () => cancelCloseFlyout();
+  }, []);
+
+  const toggleGroup = (id: string, targetEl?: HTMLElement) => {
     if (sidebarCollapsed) {
-      toggleSidebarCollapsed();
-      setExpandedGroups((prev) => ({ ...prev, [id]: true }));
+      const targetItem = navItems.find((n) => n.id === id);
+      if (targetItem && targetEl) {
+        if (flyout?.item.id === id) {
+          setFlyout(null);
+        } else {
+          openFlyout(targetItem, targetEl);
+        }
+      }
       return;
     }
     setExpandedGroups((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -388,7 +439,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
                   <NavLink
                     to={item.to}
                     onClick={onCloseMobile}
-                    title={sidebarCollapsed ? item.label : undefined}
+                    onMouseEnter={(e) => openFlyout(item, e.currentTarget)}
+                    onMouseLeave={scheduleCloseFlyout}
+                    aria-label={sidebarCollapsed ? item.label : undefined}
                     className={({ isActive }) =>
                       `flex items-center w-full min-h-[42px] rounded-[10px] border transition-colors ${
                         sidebarCollapsed ? 'justify-center px-0' : 'gap-[9px] px-[10px]'
@@ -410,18 +463,22 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
 
             const isGroupActive = item.children?.some((c) => location.pathname.startsWith(c.to));
             const isExpanded = !!expandedGroups[item.id] && !sidebarCollapsed;
+            const isFlyoutOpen = sidebarCollapsed && flyout?.item.id === item.id;
 
             return (
               <li key={item.id} className="min-w-0">
                 <button
                   type="button"
-                  aria-expanded={isExpanded}
-                  onClick={() => toggleGroup(item.id)}
-                  title={sidebarCollapsed ? item.label : undefined}
+                  aria-expanded={isExpanded || isFlyoutOpen}
+                  aria-haspopup={sidebarCollapsed ? 'menu' : undefined}
+                  aria-label={sidebarCollapsed ? item.label : undefined}
+                  onMouseEnter={(e) => openFlyout(item, e.currentTarget)}
+                  onMouseLeave={scheduleCloseFlyout}
+                  onClick={(e) => toggleGroup(item.id, e.currentTarget)}
                   className={`flex items-center w-full min-h-[42px] rounded-[10px] border transition-colors ${
                     sidebarCollapsed ? 'justify-center px-0' : 'gap-[9px] px-[10px]'
                   } ${
-                    isGroupActive
+                    isGroupActive || isFlyoutOpen
                       ? 'text-[#1d4ed8] dark:text-indigo-300 bg-indigo-50/70 dark:bg-indigo-950/40 border-indigo-100 dark:border-indigo-900 font-semibold'
                       : 'text-[var(--color-text-body)] border-transparent hover:text-[var(--color-text-main)] hover:bg-[var(--color-hover)] font-medium'
                   }`}
@@ -508,6 +565,56 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
     <>
       {/* Desktop rail/sidebar */}
       <div className="hidden lg:block shrink-0 h-[calc(100vh-72px)] sticky top-[72px]">{navContent}</div>
+
+      {/* Collapsed Sidebar Hover Flyout Dropdown */}
+      {sidebarCollapsed && !mobileOpen && flyout && (
+        <div
+          role={flyout.item.children ? 'menu' : 'tooltip'}
+          onMouseEnter={cancelCloseFlyout}
+          onMouseLeave={scheduleCloseFlyout}
+          style={{ top: flyout.top, left: flyout.left }}
+          className="hidden lg:block fixed z-50 before:content-[''] before:absolute before:-left-3 before:inset-y-0 before:w-3"
+        >
+          {flyout.item.children ? (
+            <div className="w-[224px] rounded-[14px] bg-[var(--color-bg-card)] border border-[var(--color-border)] shadow-modal overflow-hidden">
+              <div className="px-3.5 py-2.5 border-b border-[var(--color-border)] bg-[var(--color-bg-surface)] flex items-center gap-2">
+                <span className="text-[#1d4ed8] shrink-0">{flyout.item.icon}</span>
+                <span className="text-[12.5px] font-bold text-[var(--color-text-main)] truncate">
+                  {flyout.item.label}
+                </span>
+              </div>
+              <div className="p-1.5 flex flex-col gap-0.5 max-h-[340px] overflow-y-auto">
+                {flyout.item.children.map((sub) => (
+                  <NavLink
+                    key={sub.to}
+                    to={sub.to}
+                    onClick={() => setFlyout(null)}
+                    className={({ isActive }) =>
+                      `flex items-center gap-[9px] min-h-[36px] px-2.5 rounded-[9px] border text-[12px] transition-colors ${
+                        isActive
+                          ? 'text-[#0d9488] bg-[var(--color-primary-soft)] border-[var(--color-primary-border)] font-semibold'
+                          : 'text-[var(--color-text-body)] border-transparent hover:text-[var(--color-text-main)] hover:bg-[var(--color-hover)] font-medium'
+                      }`
+                    }
+                  >
+                    <span className="shrink-0">{sub.icon}</span>
+                    <span className="truncate">{sub.label}</span>
+                  </NavLink>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <NavLink
+              to={flyout.item.to!}
+              onClick={() => setFlyout(null)}
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-[10px] bg-[var(--color-bg-card)] border border-[var(--color-border)] shadow-modal text-[12.5px] font-bold text-[var(--color-text-main)] whitespace-nowrap hover:bg-[var(--color-hover)]"
+            >
+              <span className="text-[#0d9488]">{flyout.item.icon}</span>
+              <span>{flyout.item.label}</span>
+            </NavLink>
+          )}
+        </div>
+      )}
 
       {/* Mobile slide-over */}
       {mobileOpen && (
