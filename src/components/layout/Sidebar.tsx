@@ -3,7 +3,6 @@ import { NavLink, useLocation } from 'react-router-dom';
 import {
   ArrowLeftRight,
   Bell,
-  BookOpen,
   Building2,
   CheckCircle2,
   ChevronDown,
@@ -135,11 +134,6 @@ const CP_NAV_ITEMS: NavGroup[] = [
         label: 'Link Generator',
         to: '/commerce-partner/link-generator',
         icon: <LinkIcon className="w-[16px] h-[16px]" />,
-      },
-      {
-        label: 'Api Documentation',
-        to: '/commerce-partner/api-documentation',
-        icon: <BookOpen className="w-[16px] h-[16px]" />,
       },
       {
         label: 'Balance Request',

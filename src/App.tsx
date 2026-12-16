@@ -16,7 +16,6 @@ import { BalanceReportPage } from './pages/reports/BalanceReportPage';
 import { ProfileOverviewPage } from './pages/settings/ProfileOverviewPage';
 import { CurrencyManagementPage } from './pages/settings/CurrencyManagementPage';
 import { LinkGeneratorPage } from './pages/settings/LinkGeneratorPage';
-import { ApiDocumentationPage } from './pages/settings/ApiDocumentationPage';
 import { BalanceRequestPage } from './pages/settings/BalanceRequestPage';
 import { ChiefDashboardPage } from './pages/chief/ChiefDashboardPage';
 import { ChiefManagerAddPage } from './pages/chief/ChiefManagerAddPage';
@@ -88,7 +87,6 @@ const AppRoutes: React.FC = () => {
         <Route path="view-profile-compart" element={<ProfileOverviewPage />} />
         <Route path="currency-allotment" element={<CurrencyManagementPage />} />
         <Route path="link-generator" element={<LinkGeneratorPage />} />
-        <Route path="api-documentation" element={<ApiDocumentationPage />} />
         <Route path="limit-logs" element={<BalanceRequestPage />} />
       </Route>
 

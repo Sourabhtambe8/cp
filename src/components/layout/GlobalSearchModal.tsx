@@ -23,7 +23,6 @@ const CP_ROUTES = [
   { label: 'Profile Overview', path: '/commerce-partner/view-profile-compart' },
   { label: 'Currency Management', path: '/commerce-partner/currency-allotment' },
   { label: 'Link Generator', path: '/commerce-partner/link-generator' },
-  { label: 'API Documentation', path: '/commerce-partner/api-documentation' },
   { label: 'Balance Request', path: '/commerce-partner/limit-logs' },
 ];
 
