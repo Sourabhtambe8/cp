@@ -11,7 +11,7 @@ interface GlobalSearchModalProps {
   onClose: () => void;
 }
 
-const ROUTE_SHORTCUTS = [
+const CP_ROUTES = [
   { label: 'Live Status Dashboard', path: '/commerce-partner/commerce-dashboard' },
   { label: 'Thread Management', path: '/commerce-partner/thread' },
   { label: 'Resend-webhook / Transactions', path: '/commerce-partner/resend-webhook' },
@@ -27,16 +27,56 @@ const ROUTE_SHORTCUTS = [
   { label: 'Balance Request', path: '/commerce-partner/limit-logs' },
 ];
 
+const CHIEF_ROUTES = [
+  { label: 'Chief Dashboard', path: '/chief/dashboard' },
+  { label: 'Add Manager', path: '/chief/manager/add' },
+  { label: 'Manage Manager', path: '/chief/manager/manage' },
+  { label: 'Add Head', path: '/chief/head/add' },
+  { label: 'Manage Head', path: '/chief/head/manage' },
+  { label: 'Pending Branch Approval', path: '/chief/head/pending-auto' },
+  { label: 'Branch Distribution', path: '/chief/head/allocation' },
+  { label: 'Add Affiliate', path: '/chief/add-affiliate' },
+  { label: 'Balance Report', path: '/chief/reports/balance-report' },
+  { label: 'Payin Payout Report', path: '/chief/reports/payin-payout-report' },
+  { label: 'Chats', path: '/chief/chat' },
+  { label: 'View Profile', path: '/chief/sharedUserProfile' },
+  { label: 'Balance Management', path: '/chief/limit' },
+  { label: 'Balance Request', path: '/chief/limit-logs' },
+  { label: 'Resolved Notifications', path: '/chief/resolved-notification' },
+];
+
+const HEAD_ROUTES = [
+  { label: 'New Dashboard (My Workspace)', path: '/head/New-dashboard' },
+  { label: 'Classic Dashboard', path: '/head/dashboard' },
+  { label: 'Inventory Management', path: '/head/inventory-management' },
+  { label: 'Recycle Management', path: '/head/recycle-management' },
+  { label: 'Chats', path: '/head/chat' },
+  { label: 'Add Branch', path: '/head/branch/add' },
+  { label: 'Manage Branch', path: '/head/branch/manage' },
+  { label: 'Payin Status', path: '/head/reports/funds/payin/bank' },
+  { label: 'Payout Status', path: '/head/reports/funds/payout/payout' },
+  { label: 'Balance Report', path: '/head/reports/balance-report' },
+  { label: 'Payin Payout Report', path: '/head/reports/payin-payout-report' },
+  { label: 'Profile Overview', path: '/head/sharedUserProfile' },
+  { label: 'Currency Management', path: '/head/override-currency-management' },
+  { label: 'Balance Management', path: '/head/limit' },
+  { label: 'Balance Request', path: '/head/limit-logs' },
+  { label: 'Resolved Notification', path: '/head/resolved-notification' },
+];
+
 export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({ open, onClose }) => {
   const [query, setQuery] = useState('');
-  const { transactions, portals, threads } = usePartner();
+  const { activeRole, transactions, portals, threads } = usePartner();
   const navigate = useNavigate();
+
+  const routeList =
+    activeRole === 'chief' ? CHIEF_ROUTES : activeRole === 'head' ? HEAD_ROUTES : CP_ROUTES;
 
   const q = query.trim().toLowerCase();
 
   const matchedRoutes = useMemo(
-    () => (q ? ROUTE_SHORTCUTS.filter((r) => r.label.toLowerCase().includes(q)) : ROUTE_SHORTCUTS.slice(0, 6)),
-    [q]
+    () => (q ? routeList.filter((r) => r.label.toLowerCase().includes(q)) : routeList.slice(0, 6)),
+    [q, routeList]
   );
 
   const matchedTx = useMemo(

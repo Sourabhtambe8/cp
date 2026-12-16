@@ -267,3 +267,173 @@ export interface MetricSummary {
   exposure: number;
   balance: number;
 }
+
+export type PortalRole = 'commerce-partner' | 'chief' | 'head';
+
+export interface CommissionRates {
+  p2pPayin: number;
+  p2pPayout: number;
+  p2pFtt: number;
+  p2aPayin: number;
+  p2aPayout: number;
+  p2aFtt: number;
+}
+
+export interface PortalAccount {
+  email: string;
+  password: string;
+  name: string;
+  initials: string;
+  role: PortalRole;
+  roleLabel: string;
+  dashboardRoute: string;
+  rates: CommissionRates;
+  totalLimit: number;
+  availableLimit: number;
+  distributedLimit: number;
+  metrics: MetricSummary;
+}
+
+export interface ChiefManagerEntity {
+  id: string;
+  name: string;
+  email: string;
+  additionalInfo: string;
+  availableLimit: number;
+  exposure: number;
+  netBalance: number;
+  status: 'Active' | 'Inactive';
+  creditRequests: boolean;
+  payoutEnabled: boolean;
+  p2pEnabled: boolean;
+  p2aEnabled: boolean;
+  rates: CommissionRates;
+  createdAt: string;
+}
+
+export interface ChiefHeadEntity {
+  id: string;
+  name: string;
+  email: string;
+  additionalInfo: string;
+  flowType: 'Regular' | 'Cash';
+  availableLimit: number;
+  exposure: number;
+  netBalance: number;
+  status: 'Active' | 'Inactive';
+  promoStatus: boolean;
+  promoCode?: string;
+  creditRequests: boolean;
+  payoutEnabled: boolean;
+  p2pEnabled: boolean;
+  p2aEnabled: boolean;
+  rates: CommissionRates;
+  createdAt: string;
+}
+
+export interface PendingBranchRequest {
+  id: string;
+  branchName: string;
+  email: string;
+  headName: string;
+  source: 'Promo' | 'Direct' | 'Head Affiliated';
+  domain: string;
+  requestedLimit: number;
+  status: 'Pending' | 'Approved' | 'Rejected';
+  requestedAt: string;
+}
+
+export interface AffiliateEntity {
+  id: string;
+  name: string;
+  headId: string;
+  headName: string;
+  quantity: number;
+  limitAmount: number;
+  p2pEnabled: boolean;
+  p2aEnabled: boolean;
+  rates: CommissionRates;
+  status: 'Active' | 'Inactive';
+  createdAt: string;
+}
+
+export interface BranchEntity {
+  id: string;
+  fullName: string;
+  email: string;
+  status: 'Active' | 'Inactive';
+  creditRequestAllowed: boolean;
+  payoutAllowed: boolean;
+  p2pEnabled: boolean;
+  p2aEnabled: boolean;
+  availableLimit: number;
+  rates: CommissionRates;
+  createdAt: string;
+}
+
+export interface ResolvedPercentageNotification {
+  id: string;
+  displayId: string;
+  actorRole: 'CHIEF' | 'HEAD' | 'MANAGER';
+  actorName: string;
+  previousRates: CommissionRates;
+  newRates: CommissionRates;
+  status: 'Applied' | 'Pending' | 'Blocked';
+  blockerNote?: string;
+  createdAt: string;
+}
+
+export interface EntityLimitLog {
+  id: string;
+  dateTime: string;
+  beforeBalance: number;
+  transactionDelta: number;
+  rewardDelta: number;
+  totalBalance: number;
+  limits: number;
+  remarks: string;
+}
+
+export interface HeadInventorySource {
+  id: string;
+  inventoryCode: string;
+  categoryFlow: 'P2P' | 'P2A';
+  inventoryType: 'All' | 'Payin' | 'Payout';
+  currency: CurrencyCode;
+  mode: PaymentMode;
+  accountOrVpa: string;
+  holderName: string;
+  bankName?: string;
+  ifsc?: string;
+  accountType?: 'Saving' | 'Current';
+  apiName?: string;
+  apiUrl?: string;
+  assignedTo: string;
+  availableLimit: number;
+  minLimit: number;
+  maxLimit: number;
+  capacityMin: number;
+  capacityMax: number;
+  capacityQty: number;
+  availableQty: number;
+  limitTime?: string;
+  fttAccepted: boolean;
+  singleShot: boolean;
+  liveStatus: boolean;
+  status: 'Active' | 'Archive' | 'Deleted';
+  createdAt: string;
+}
+
+export interface DeductRequestRecord {
+  id: string;
+  requestId: string;
+  requestType: 'Cash Against Credit' | 'Cash Request' | 'Fund Out';
+  direction: 'Sent' | 'Received';
+  entityName: string;
+  entityRole: 'Chief' | 'Head' | 'Manager' | 'Branch';
+  amount: number;
+  currency: CurrencyCode;
+  status: 'Pending' | 'Processing' | 'Accepted' | 'Rejected';
+  remarks: string;
+  createdAt: string;
+}

@@ -1,6 +1,6 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Bell, ChevronRight, LogOut, Settings, User } from 'lucide-react';
+import { ArrowLeftRight, Bell, ChevronRight, LogOut, Settings, User } from 'lucide-react';
 import { usePartner } from '../../services/partnerStore';
 
 interface ProfileMenuPopoverProps {
@@ -12,14 +12,47 @@ export const ProfileMenuPopover: React.FC<ProfileMenuPopoverProps> = ({
   onClose,
   onOpenNotifications,
 }) => {
-  const { partnerName, partnerRole, darkMode, logout } = usePartner();
+  const {
+    activeRole,
+    activeAccount,
+    partnerName,
+    partnerRole,
+    darkMode,
+    switchAccount,
+    logout,
+    scheduleHeadLogout,
+    headPayinOnline,
+  } = usePartner();
   const navigate = useNavigate();
 
+  const profileRoute =
+    activeRole === 'chief'
+      ? '/chief/sharedUserProfile'
+      : activeRole === 'head'
+      ? '/head/sharedUserProfile'
+      : '/commerce-partner/view-profile-compart';
+
+  const settingsRoute =
+    activeRole === 'chief'
+      ? '/chief/limit'
+      : activeRole === 'head'
+      ? '/head/override-currency-management'
+      : '/commerce-partner/currency-allotment';
+
+  const demoAccounts = [
+    { label: 'CP', sub: 'cp@demo.com' },
+    { label: 'Chief', sub: 'cc@demo.com' },
+    { label: 'Chief 2', sub: 'cctest@gmail.com' },
+    { label: 'Head', sub: 'hd@demo.com' },
+  ];
+
   return (
-    <div className="w-[240px] rounded-2xl bg-[var(--color-bg-card)] border border-[var(--color-border)] shadow-modal overflow-hidden z-50">
+    <div className="w-[260px] rounded-2xl bg-[var(--color-bg-card)] border border-[var(--color-border)] shadow-modal overflow-hidden z-50">
       <div className="px-4 py-3 border-b border-[var(--color-border)] bg-[var(--color-bg-surface)]">
         <div className="text-[13.5px] font-bold text-[var(--color-text-main)]">{partnerName}</div>
-        <div className="text-[11.5px] text-[var(--color-text-muted)]">{partnerRole}</div>
+        <div className="text-[11.5px] text-[var(--color-text-muted)]">
+          {partnerRole} · {activeAccount.email}
+        </div>
       </div>
 
       <div className="p-1.5 flex flex-col gap-0.5">
@@ -27,7 +60,7 @@ export const ProfileMenuPopover: React.FC<ProfileMenuPopoverProps> = ({
           type="button"
           onClick={() => {
             onClose();
-            navigate('/commerce-partner/view-profile-compart');
+            navigate(profileRoute);
           }}
           className="flex items-center justify-between px-3 py-2 rounded-lg text-[12.5px] font-medium text-[var(--color-text-main)] hover:bg-[var(--color-hover)] transition-colors"
         >
@@ -42,7 +75,7 @@ export const ProfileMenuPopover: React.FC<ProfileMenuPopoverProps> = ({
           type="button"
           onClick={() => {
             onClose();
-            navigate('/commerce-partner/currency-allotment');
+            navigate(settingsRoute);
           }}
           className="flex items-center justify-between px-3 py-2 rounded-lg text-[12.5px] font-medium text-[var(--color-text-main)] hover:bg-[var(--color-hover)] transition-colors"
         >
@@ -75,7 +108,58 @@ export const ProfileMenuPopover: React.FC<ProfileMenuPopoverProps> = ({
         </button>
       </div>
 
-      <div className="p-1.5 border-t border-[var(--color-border)]">
+      {/* Quick Multi-Portal Demo Role Switcher */}
+      <div className="px-3 py-2 border-t border-[var(--color-border)] bg-[var(--color-bg-surface)]">
+        <div className="flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-wider text-[var(--color-text-muted)] mb-1.5">
+          <ArrowLeftRight className="w-3 h-3" />
+          Switch Demo Portal
+        </div>
+        <div className="grid grid-cols-2 gap-1">
+          {demoAccounts.map((acc) => {
+            const active = activeAccount.email.toLowerCase() === acc.sub;
+            return (
+              <button
+                key={acc.sub}
+                type="button"
+                onClick={() => {
+                  const target = switchAccount(acc.sub);
+                  onClose();
+                  navigate(target);
+                }}
+                className={`px-2 py-1.5 rounded-lg text-left border text-[11px] font-semibold transition-colors ${
+                  active
+                    ? 'bg-[#1d4ed8] text-white border-[#1d4ed8]'
+                    : 'bg-[var(--color-bg-card)] text-[var(--color-text-main)] border-[var(--color-border)] hover:bg-[var(--color-hover)]'
+                }`}
+              >
+                <div>{acc.label}</div>
+                <div className={`text-[9.5px] truncate ${active ? 'text-blue-100' : 'text-[var(--color-text-muted)]'}`}>
+                  {acc.sub}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="p-1.5 border-t border-[var(--color-border)] flex flex-col gap-0.5">
+        {activeRole === 'head' && (
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              scheduleHeadLogout();
+            }}
+            className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-[12px] font-semibold transition-colors ${
+              headPayinOnline
+                ? 'text-amber-600 hover:bg-amber-50'
+                : 'text-indigo-600 hover:bg-indigo-50'
+            }`}
+          >
+            <span>Clock Out & Logout (5m)</span>
+            <span className="text-[10px] opacity-80">{headPayinOnline ? 'Payin ON' : 'Ready'}</span>
+          </button>
+        )}
         <button
           type="button"
           onClick={() => {

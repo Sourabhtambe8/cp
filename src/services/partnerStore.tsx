@@ -1,17 +1,28 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import {
+  AffiliateEntity,
   BalanceLedgerEntry,
   BalanceRequestLog,
+  BranchEntity,
+  ChiefHeadEntity,
+  ChiefManagerEntity,
   CurrencyAllotment,
   CurrencyCode,
+  DeductRequestRecord,
+  EntityLimitLog,
   GeneratedLink,
+  HeadInventorySource,
   InventoryRecord,
   MetricSummary,
   NotificationItem,
   PartnerUserSummary,
   PaymentMode,
+  PendingBranchRequest,
   Portal,
+  PortalAccount,
   PortalPayoutConfig,
+  PortalRole,
+  ResolvedPercentageNotification,
   ReviewStatus,
   SupportThread,
   Transaction,
@@ -19,6 +30,18 @@ import {
   UserType,
   WebhookLog,
 } from '../types';
+import {
+  INITIAL_AFFILIATES,
+  INITIAL_BRANCHES,
+  INITIAL_CHIEF_HEADS,
+  INITIAL_CHIEF_MANAGERS,
+  INITIAL_DEDUCT_REQUESTS,
+  INITIAL_ENTITY_LIMIT_LOGS,
+  INITIAL_HEAD_INVENTORY,
+  INITIAL_PENDING_BRANCH_REQUESTS,
+  INITIAL_RESOLVED_NOTIFICATIONS,
+  PORTAL_ACCOUNTS,
+} from '../mockData/multiPortal';
 import {
   INITIAL_BALANCE_REQUESTS,
   INITIAL_CURRENCIES,
@@ -60,6 +83,8 @@ export interface CreateTransactionInput {
 
 interface PartnerContextValue {
   isAuthenticated: boolean;
+  activeRole: PortalRole;
+  activeAccount: PortalAccount;
   partnerEmail: string;
   partnerName: string;
   partnerRole: string;
@@ -81,8 +106,41 @@ interface PartnerContextValue {
   currencies: CurrencyAllotment[];
   balanceRequests: BalanceRequestLog[];
   toasts: ToastMessage[];
-  login: (email: string) => void;
+  chiefManagers: ChiefManagerEntity[];
+  chiefHeads: ChiefHeadEntity[];
+  pendingBranchRequests: PendingBranchRequest[];
+  affiliates: AffiliateEntity[];
+  resolvedNotifications: ResolvedPercentageNotification[];
+  branches: BranchEntity[];
+  entityLimitLogs: EntityLimitLog[];
+  headInventory: HeadInventorySource[];
+  deductRequests: DeductRequestRecord[];
+  headPayinOnline: boolean;
+  headCooldownSec: number;
+  headScheduledLogoutSec: number;
+  login: (email: string, password?: string) => { ok: boolean; route: string; error?: string };
+  switchAccount: (email: string) => string;
   logout: () => void;
+  toggleHeadPayin: () => void;
+  scheduleHeadLogout: () => void;
+  addChiefManager: (input: Omit<ChiefManagerEntity, 'id' | 'availableLimit' | 'exposure' | 'netBalance' | 'createdAt'>) => ChiefManagerEntity;
+  toggleChiefManagerStatus: (id: string) => void;
+  addChiefHead: (input: Omit<ChiefHeadEntity, 'id' | 'availableLimit' | 'exposure' | 'netBalance' | 'createdAt' | 'promoCode'>) => ChiefHeadEntity;
+  toggleChiefHeadStatus: (id: string) => void;
+  toggleChiefHeadPromo: (id: string) => void;
+  generateHeadPromoCode: (id: string) => string;
+  resolvePendingBranch: (id: string, decision: 'Approved' | 'Rejected') => void;
+  addAffiliate: (input: Omit<AffiliateEntity, 'id' | 'headName' | 'status' | 'createdAt'>) => AffiliateEntity;
+  allocateEntityLimit: (targetType: 'Manager' | 'Head' | 'Branch', id: string, action: 'Credit' | 'Debit' | 'Cash Amount', amount: number, remarks?: string) => void;
+  addBranch: (input: Omit<BranchEntity, 'id' | 'availableLimit' | 'createdAt'>) => BranchEntity;
+  toggleBranchStatus: (id: string) => void;
+  addHeadInventory: (input: Omit<HeadInventorySource, 'id' | 'inventoryCode' | 'assignedTo' | 'availableLimit' | 'availableQty' | 'liveStatus' | 'status' | 'createdAt'>) => HeadInventorySource;
+  updateHeadInventory: (id: string, patch: Partial<HeadInventorySource>) => void;
+  toggleHeadInventoryLive: (id: string) => void;
+  softDeleteHeadInventory: (id: string) => void;
+  restoreHeadInventory: (id: string) => void;
+  createDeductRequest: (input: { requestType: DeductRequestRecord['requestType']; amount: number; remarks: string }) => DeductRequestRecord;
+  respondDeductRequest: (id: string, status: 'Accepted' | 'Rejected') => void;
   toggleDarkMode: () => void;
   toggleSidebarCollapsed: () => void;
   setActiveTimezone: (tz: string) => void;
@@ -136,12 +194,22 @@ export const PartnerProvider: React.FC<{ children: React.ReactNode }> = ({ child
     return saved === null ? true : saved === 'true';
   });
 
+  const [activeEmail, setActiveEmail] = useState<string>(() => {
+    return localStorage.getItem('lazerpay_cp_email') || 'cp@demo.com';
+  });
+
+  const activeAccount = useMemo<PortalAccount>(() => {
+    const matched = PORTAL_ACCOUNTS.find((a) => a.email.toLowerCase() === activeEmail.toLowerCase());
+    return matched || PORTAL_ACCOUNTS[0];
+  }, [activeEmail]);
+
+  const activeRole: PortalRole = activeAccount.role;
+
   const [darkMode, setDarkMode] = useState<boolean>(() => localStorage.getItem('lazerpay_cp_dark') === 'true');
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(false);
   const [activeTimezone, setActiveTimezone] = useState<string>('System');
   const [timeFormat, setTimeFormat] = useState<'12H' | '24H'>('24H');
-  // Matches the 97h+ active session timer observed on the reference portal
-  const [workSeconds, setWorkSeconds] = useState<number>(97 * 3600 + 6 * 60 + 21);
+  const [workSeconds, setWorkSeconds] = useState<number>(19 * 3600 + 55 * 60 + 26);
 
   const [metrics, setMetrics] = useState<MetricSummary>(INITIAL_METRICS);
   const [portals, setPortals] = useState<Portal[]>(INITIAL_PORTALS);
@@ -157,6 +225,23 @@ export const PartnerProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [balanceRequests, setBalanceRequests] = useState<BalanceRequestLog[]>(INITIAL_BALANCE_REQUESTS);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
+  // Multi-portal Chief & Head states
+  const [chiefManagers, setChiefManagers] = useState<ChiefManagerEntity[]>(INITIAL_CHIEF_MANAGERS);
+  const [chiefHeads, setChiefHeads] = useState<ChiefHeadEntity[]>(INITIAL_CHIEF_HEADS);
+  const [pendingBranchRequests, setPendingBranchRequests] = useState<PendingBranchRequest[]>(
+    INITIAL_PENDING_BRANCH_REQUESTS
+  );
+  const [affiliates, setAffiliates] = useState<AffiliateEntity[]>(INITIAL_AFFILIATES);
+  const [resolvedNotifications] = useState<ResolvedPercentageNotification[]>(INITIAL_RESOLVED_NOTIFICATIONS);
+  const [branches, setBranches] = useState<BranchEntity[]>(INITIAL_BRANCHES);
+  const [entityLimitLogs, setEntityLimitLogs] = useState<EntityLimitLog[]>(INITIAL_ENTITY_LIMIT_LOGS);
+  const [headInventory, setHeadInventory] = useState<HeadInventorySource[]>(INITIAL_HEAD_INVENTORY);
+  const [deductRequests, setDeductRequests] = useState<DeductRequestRecord[]>(INITIAL_DEDUCT_REQUESTS);
+
+  const [headPayinOnline, setHeadPayinOnline] = useState<boolean>(false);
+  const [headCooldownSec, setHeadCooldownSec] = useState<number>(0);
+  const [headScheduledLogoutSec, setHeadScheduledLogoutSec] = useState<number>(0);
+
   useEffect(() => {
     const root = document.documentElement;
     if (darkMode) root.classList.add('dark');
@@ -167,6 +252,14 @@ export const PartnerProvider: React.FC<{ children: React.ReactNode }> = ({ child
   useEffect(() => {
     const timer = window.setInterval(() => {
       setWorkSeconds((prev) => prev + 1);
+      setHeadCooldownSec((prev) => (prev > 0 ? prev - 1 : 0));
+      setHeadScheduledLogoutSec((prev) => {
+        if (prev === 1) {
+          localStorage.setItem('lazerpay_cp_auth', 'false');
+          setIsAuthenticated(false);
+        }
+        return prev > 0 ? prev - 1 : 0;
+      });
     }, 1000);
     return () => window.clearInterval(timer);
   }, []);
@@ -183,18 +276,356 @@ export const PartnerProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  const login = useCallback((email: string) => {
-    localStorage.setItem('lazerpay_cp_auth', 'true');
-    localStorage.setItem('lazerpay_cp_email', email || 'demo.cp@lazerpay.online');
-    setIsAuthenticated(true);
-    pushToast({ type: 'success', title: 'Signed in to LazerPay', description: 'Welcome back, Demo CP!' });
-  }, [pushToast]);
+  const login = useCallback(
+    (email: string, password?: string): { ok: boolean; route: string; error?: string } => {
+      const normalized = email.trim().toLowerCase();
+      if (normalized === 'hd2test@gmail.com' || normalized === 'mgr@demo.com') {
+        const msg = 'Incorrect email or password';
+        pushToast({ type: 'error', title: 'Error · Invalid credentials', description: msg });
+        return { ok: false, route: '/login', error: msg };
+      }
+
+      const found = PORTAL_ACCOUNTS.find((a) => a.email.toLowerCase() === normalized);
+      if (found) {
+        if (password !== undefined && password !== found.password) {
+          const msg = 'Incorrect email or password';
+          pushToast({ type: 'error', title: 'Error · Invalid credentials', description: msg });
+          return { ok: false, route: '/login', error: msg };
+        }
+        localStorage.setItem('lazerpay_cp_auth', 'true');
+        localStorage.setItem('lazerpay_cp_email', found.email);
+        setActiveEmail(found.email);
+        setIsAuthenticated(true);
+        pushToast({
+          type: 'success',
+          title: 'Login Successful',
+          description: `Welcome back, ${found.name} (${found.roleLabel})`,
+        });
+        return { ok: true, route: found.dashboardRoute };
+      }
+
+      // Fallback for arbitrary CP test email
+      const fallbackEmail = email.trim() || 'cp@demo.com';
+      localStorage.setItem('lazerpay_cp_auth', 'true');
+      localStorage.setItem('lazerpay_cp_email', fallbackEmail);
+      setActiveEmail(fallbackEmail);
+      setIsAuthenticated(true);
+      pushToast({ type: 'success', title: 'Login Successful', description: 'Welcome back, Demo CP!' });
+      return { ok: true, route: '/commerce-partner/commerce-dashboard' };
+    },
+    [pushToast]
+  );
+
+  const switchAccount = useCallback(
+    (email: string): string => {
+      const found = PORTAL_ACCOUNTS.find((a) => a.email.toLowerCase() === email.toLowerCase()) || PORTAL_ACCOUNTS[0];
+      localStorage.setItem('lazerpay_cp_auth', 'true');
+      localStorage.setItem('lazerpay_cp_email', found.email);
+      setActiveEmail(found.email);
+      setIsAuthenticated(true);
+      pushToast({
+        type: 'info',
+        title: `Switched to ${found.roleLabel}`,
+        description: `${found.name} (${found.email})`,
+      });
+      return found.dashboardRoute;
+    },
+    [pushToast]
+  );
 
   const logout = useCallback(() => {
     localStorage.setItem('lazerpay_cp_auth', 'false');
+    setHeadScheduledLogoutSec(0);
     setIsAuthenticated(false);
-    pushToast({ type: 'info', title: 'Session Ended', description: 'You have clocked out and signed out safely.' });
+    pushToast({ type: 'info', title: 'Session Ended', description: 'Your work session has been clocked out and signed out.' });
   }, [pushToast]);
+
+  const toggleHeadPayin = useCallback(() => {
+    setHeadPayinOnline((prev) => {
+      const next = !prev;
+      if (!next) {
+        setHeadCooldownSec(297);
+        pushToast({ type: 'info', title: 'Payin turned OFF', description: '5-minute cooldown initiated; logout unlocked.' });
+      } else {
+        setHeadCooldownSec(0);
+        pushToast({ type: 'success', title: 'Payin turned ON', description: 'Your inventory pools are now accepting live traffic.' });
+      }
+      return next;
+    });
+  }, [pushToast]);
+
+  const scheduleHeadLogout = useCallback(() => {
+    if (headPayinOnline) {
+      pushToast({
+        type: 'warning',
+        title: 'Logout Blocked',
+        description: 'Turn Payin OFF first before clocking out.',
+      });
+      return;
+    }
+    setHeadScheduledLogoutSec(300);
+    pushToast({
+      type: 'info',
+      title: 'Scheduled Logout Started',
+      description: 'Session will automatically clock out in 00:05:00.',
+    });
+  }, [headPayinOnline, pushToast]);
+
+  const addChiefManager = useCallback(
+    (input: Omit<ChiefManagerEntity, 'id' | 'availableLimit' | 'exposure' | 'netBalance' | 'createdAt'>) => {
+      const created: ChiefManagerEntity = {
+        ...input,
+        id: `mgr-${Date.now()}`,
+        availableLimit: 0,
+        exposure: 0,
+        netBalance: 0,
+        createdAt: new Date().toISOString(),
+      };
+      setChiefManagers((prev) => [created, ...prev]);
+      pushToast({ type: 'success', title: 'Manager Created', description: `${created.name} (${created.email})` });
+      return created;
+    },
+    [pushToast]
+  );
+
+  const toggleChiefManagerStatus = useCallback(
+    (id: string) => {
+      setChiefManagers((prev) =>
+        prev.map((m) => (m.id === id ? { ...m, status: m.status === 'Active' ? 'Inactive' : 'Active' } : m))
+      );
+      pushToast({ type: 'info', title: 'Manager Status Updated' });
+    },
+    [pushToast]
+  );
+
+  const addChiefHead = useCallback(
+    (input: Omit<ChiefHeadEntity, 'id' | 'availableLimit' | 'exposure' | 'netBalance' | 'createdAt' | 'promoCode'>) => {
+      const created: ChiefHeadEntity = {
+        ...input,
+        id: `head-${Date.now()}`,
+        availableLimit: 0,
+        exposure: 0,
+        netBalance: 0,
+        promoCode: input.promoStatus ? `LP${Math.floor(1000 + Math.random() * 8999)}` : undefined,
+        createdAt: new Date().toISOString(),
+      };
+      setChiefHeads((prev) => [created, ...prev]);
+      pushToast({ type: 'success', title: 'Head Account Created', description: `${created.name} (${created.flowType})` });
+      return created;
+    },
+    [pushToast]
+  );
+
+  const toggleChiefHeadStatus = useCallback(
+    (id: string) => {
+      setChiefHeads((prev) =>
+        prev.map((h) => (h.id === id ? { ...h, status: h.status === 'Active' ? 'Inactive' : 'Active' } : h))
+      );
+      pushToast({ type: 'info', title: 'Head Status Updated' });
+    },
+    [pushToast]
+  );
+
+  const toggleChiefHeadPromo = useCallback(
+    (id: string) => {
+      setChiefHeads((prev) => prev.map((h) => (h.id === id ? { ...h, promoStatus: !h.promoStatus } : h)));
+      pushToast({ type: 'info', title: 'Promo Status Updated' });
+    },
+    [pushToast]
+  );
+
+  const generateHeadPromoCode = useCallback(
+    (id: string) => {
+      const code = `HD${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
+      setChiefHeads((prev) => prev.map((h) => (h.id === id ? { ...h, promoCode: code, promoStatus: true } : h)));
+      pushToast({ type: 'success', title: 'Promo Code Generated', description: code });
+      return code;
+    },
+    [pushToast]
+  );
+
+  const resolvePendingBranch = useCallback(
+    (id: string, decision: 'Approved' | 'Rejected') => {
+      setPendingBranchRequests((prev) => prev.map((r) => (r.id === id ? { ...r, status: decision } : r)));
+      pushToast({
+        type: decision === 'Approved' ? 'success' : 'warning',
+        title: `Branch Request ${decision}`,
+      });
+    },
+    [pushToast]
+  );
+
+  const addAffiliate = useCallback(
+    (input: Omit<AffiliateEntity, 'id' | 'headName' | 'status' | 'createdAt'>) => {
+      const hd = chiefHeads.find((h) => h.id === input.headId);
+      const created: AffiliateEntity = {
+        ...input,
+        id: `aff-${Date.now()}`,
+        headName: hd?.name || 'Demo Head',
+        status: 'Active',
+        createdAt: new Date().toISOString(),
+      };
+      setAffiliates((prev) => [created, ...prev]);
+      pushToast({ type: 'success', title: 'Affiliate Added', description: `${created.name} under ${created.headName}` });
+      return created;
+    },
+    [chiefHeads, pushToast]
+  );
+
+  const allocateEntityLimit = useCallback(
+    (targetType: 'Manager' | 'Head' | 'Branch', id: string, action: 'Credit' | 'Debit' | 'Cash Amount', amount: number, remarks?: string) => {
+      const delta = action === 'Debit' ? -amount : amount;
+      if (targetType === 'Manager') {
+        setChiefManagers((prev) =>
+          prev.map((m) =>
+            m.id === id
+              ? { ...m, availableLimit: m.availableLimit + delta, netBalance: m.netBalance + delta }
+              : m
+          )
+        );
+      } else if (targetType === 'Head') {
+        setChiefHeads((prev) =>
+          prev.map((h) =>
+            h.id === id
+              ? { ...h, availableLimit: h.availableLimit + delta, netBalance: h.netBalance + delta }
+              : h
+          )
+        );
+      } else {
+        setBranches((prev) =>
+          prev.map((b) => (b.id === id ? { ...b, availableLimit: b.availableLimit + delta } : b))
+        );
+      }
+      setEntityLimitLogs((prev) => [
+        {
+          id: `ell-${Date.now()}`,
+          dateTime: new Date().toISOString(),
+          beforeBalance: activeAccount.availableLimit,
+          transactionDelta: delta,
+          rewardDelta: 0,
+          totalBalance: activeAccount.availableLimit + delta,
+          limits: activeAccount.totalLimit,
+          remarks: `${action} (${targetType}) · ${remarks || 'Limit adjustment'}`,
+        },
+        ...prev,
+      ]);
+      pushToast({
+        type: 'success',
+        title: `${action} Processed`,
+        description: `₹${amount.toLocaleString('en-IN')} applied to ${targetType}.`,
+      });
+    },
+    [activeAccount.availableLimit, activeAccount.totalLimit, pushToast]
+  );
+
+  const addBranch = useCallback(
+    (input: Omit<BranchEntity, 'id' | 'availableLimit' | 'createdAt'>) => {
+      const created: BranchEntity = {
+        ...input,
+        id: `br-${Date.now()}`,
+        availableLimit: 0,
+        createdAt: new Date().toISOString(),
+      };
+      setBranches((prev) => [created, ...prev]);
+      pushToast({ type: 'success', title: 'Branch Created', description: created.fullName });
+      return created;
+    },
+    [pushToast]
+  );
+
+  const toggleBranchStatus = useCallback(
+    (id: string) => {
+      setBranches((prev) =>
+        prev.map((b) => (b.id === id ? { ...b, status: b.status === 'Active' ? 'Inactive' : 'Active' } : b))
+      );
+      pushToast({ type: 'info', title: 'Branch Status Updated' });
+    },
+    [pushToast]
+  );
+
+  const addHeadInventory = useCallback(
+    (input: Omit<HeadInventorySource, 'id' | 'inventoryCode' | 'assignedTo' | 'availableLimit' | 'availableQty' | 'liveStatus' | 'status' | 'createdAt'>) => {
+      const created: HeadInventorySource = {
+        ...input,
+        id: `hinv-${Date.now()}`,
+        inventoryCode: `${input.categoryFlow}-${input.mode.slice(0, 3).toUpperCase()}-${Math.floor(10 + Math.random() * 89)}`,
+        assignedTo: input.categoryFlow === 'P2A' ? 'HEAD (Current) (You)' : 'Unassigned',
+        availableLimit: input.maxLimit,
+        availableQty: input.capacityQty,
+        liveStatus: true,
+        status: 'Active',
+        createdAt: new Date().toISOString(),
+      };
+      setHeadInventory((prev) => [created, ...prev]);
+      pushToast({ type: 'success', title: 'Inventory Source Added', description: created.accountOrVpa });
+      return created;
+    },
+    [pushToast]
+  );
+
+  const updateHeadInventory = useCallback(
+    (id: string, patch: Partial<HeadInventorySource>) => {
+      setHeadInventory((prev) => prev.map((item) => (item.id === id ? { ...item, ...patch } : item)));
+      pushToast({ type: 'success', title: 'Inventory Updated' });
+    },
+    [pushToast]
+  );
+
+  const toggleHeadInventoryLive = useCallback(
+    (id: string) => {
+      setHeadInventory((prev) => prev.map((item) => (item.id === id ? { ...item, liveStatus: !item.liveStatus } : item)));
+      pushToast({ type: 'info', title: 'Inventory Live State Updated' });
+    },
+    [pushToast]
+  );
+
+  const softDeleteHeadInventory = useCallback(
+    (id: string) => {
+      setHeadInventory((prev) =>
+        prev.map((item) => (item.id === id ? { ...item, status: 'Deleted', liveStatus: false } : item))
+      );
+      pushToast({ type: 'warning', title: 'Moved to Recycle Management' });
+    },
+    [pushToast]
+  );
+
+  const restoreHeadInventory = useCallback(
+    (id: string) => {
+      setHeadInventory((prev) => prev.map((item) => (item.id === id ? { ...item, status: 'Active' } : item)));
+      pushToast({ type: 'success', title: 'Inventory Restored' });
+    },
+    [pushToast]
+  );
+
+  const createDeductRequest = useCallback(
+    (input: { requestType: DeductRequestRecord['requestType']; amount: number; remarks: string }) => {
+      const created: DeductRequestRecord = {
+        id: `dr-${Date.now()}`,
+        requestId: `DRQ-${Math.floor(4200 + Math.random() * 5000)}`,
+        requestType: input.requestType,
+        direction: 'Sent',
+        entityName: activeAccount.role === 'head' ? 'Demo CC' : 'Demo Head',
+        entityRole: activeAccount.role === 'head' ? 'Chief' : 'Head',
+        amount: input.amount,
+        currency: 'INR',
+        status: 'Pending',
+        remarks: input.remarks || 'Settlement deduct request',
+        createdAt: new Date().toISOString(),
+      };
+      setDeductRequests((prev) => [created, ...prev]);
+      pushToast({ type: 'success', title: 'Deduct Request Created', description: created.requestId });
+      return created;
+    },
+    [activeAccount.role, pushToast]
+  );
+
+  const respondDeductRequest = useCallback(
+    (id: string, status: 'Accepted' | 'Rejected') => {
+      setDeductRequests((prev) => prev.map((r) => (r.id === id ? { ...r, status } : r)));
+      pushToast({ type: status === 'Accepted' ? 'success' : 'warning', title: `Request ${status}` });
+    },
+    [pushToast]
+  );
 
   const toggleDarkMode = useCallback(() => {
     setDarkMode((d) => !d);
@@ -657,18 +1088,25 @@ export const PartnerProvider: React.FC<{ children: React.ReactNode }> = ({ child
     pushToast({ type: 'info', title: 'Demo Data Restored' });
   }, [pushToast]);
 
+  const effectiveMetrics = useMemo<MetricSummary>(() => {
+    if (activeRole === 'commerce-partner') return metrics;
+    return activeAccount.metrics;
+  }, [activeAccount.metrics, activeRole, metrics]);
+
   const value = useMemo<PartnerContextValue>(
     () => ({
       isAuthenticated,
-      partnerEmail: localStorage.getItem('lazerpay_cp_email') || 'demo.cp@lazerpay.online',
-      partnerName: 'Demo CP',
-      partnerRole: 'Commerce Partner',
+      activeRole,
+      activeAccount,
+      partnerEmail: activeAccount.email,
+      partnerName: activeAccount.name,
+      partnerRole: activeAccount.roleLabel,
       darkMode,
       sidebarCollapsed,
       activeTimezone,
       timeFormat,
       workSeconds,
-      metrics,
+      metrics: effectiveMetrics,
       portals,
       users,
       transactions,
@@ -681,8 +1119,41 @@ export const PartnerProvider: React.FC<{ children: React.ReactNode }> = ({ child
       currencies,
       balanceRequests,
       toasts,
+      chiefManagers,
+      chiefHeads,
+      pendingBranchRequests,
+      affiliates,
+      resolvedNotifications,
+      branches,
+      entityLimitLogs,
+      headInventory,
+      deductRequests,
+      headPayinOnline,
+      headCooldownSec,
+      headScheduledLogoutSec,
       login,
+      switchAccount,
       logout,
+      toggleHeadPayin,
+      scheduleHeadLogout,
+      addChiefManager,
+      toggleChiefManagerStatus,
+      addChiefHead,
+      toggleChiefHeadStatus,
+      toggleChiefHeadPromo,
+      generateHeadPromoCode,
+      resolvePendingBranch,
+      addAffiliate,
+      allocateEntityLimit,
+      addBranch,
+      toggleBranchStatus,
+      addHeadInventory,
+      updateHeadInventory,
+      toggleHeadInventoryLive,
+      softDeleteHeadInventory,
+      restoreHeadInventory,
+      createDeductRequest,
+      respondDeductRequest,
       toggleDarkMode,
       toggleSidebarCollapsed,
       setActiveTimezone,
@@ -713,12 +1184,14 @@ export const PartnerProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }),
     [
       isAuthenticated,
+      activeRole,
+      activeAccount,
       darkMode,
       sidebarCollapsed,
       activeTimezone,
       timeFormat,
       workSeconds,
-      metrics,
+      effectiveMetrics,
       portals,
       users,
       transactions,
@@ -731,8 +1204,41 @@ export const PartnerProvider: React.FC<{ children: React.ReactNode }> = ({ child
       currencies,
       balanceRequests,
       toasts,
+      chiefManagers,
+      chiefHeads,
+      pendingBranchRequests,
+      affiliates,
+      resolvedNotifications,
+      branches,
+      entityLimitLogs,
+      headInventory,
+      deductRequests,
+      headPayinOnline,
+      headCooldownSec,
+      headScheduledLogoutSec,
       login,
+      switchAccount,
       logout,
+      toggleHeadPayin,
+      scheduleHeadLogout,
+      addChiefManager,
+      toggleChiefManagerStatus,
+      addChiefHead,
+      toggleChiefHeadStatus,
+      toggleChiefHeadPromo,
+      generateHeadPromoCode,
+      resolvePendingBranch,
+      addAffiliate,
+      allocateEntityLimit,
+      addBranch,
+      toggleBranchStatus,
+      addHeadInventory,
+      updateHeadInventory,
+      toggleHeadInventoryLive,
+      softDeleteHeadInventory,
+      restoreHeadInventory,
+      createDeductRequest,
+      respondDeductRequest,
       toggleDarkMode,
       toggleSidebarCollapsed,
       pushToast,

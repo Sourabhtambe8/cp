@@ -18,6 +18,29 @@ import { CurrencyManagementPage } from './pages/settings/CurrencyManagementPage'
 import { LinkGeneratorPage } from './pages/settings/LinkGeneratorPage';
 import { ApiDocumentationPage } from './pages/settings/ApiDocumentationPage';
 import { BalanceRequestPage } from './pages/settings/BalanceRequestPage';
+import { ChiefDashboardPage } from './pages/chief/ChiefDashboardPage';
+import { ChiefManagerAddPage } from './pages/chief/ChiefManagerAddPage';
+import { ChiefManagerManagePage } from './pages/chief/ChiefManagerManagePage';
+import { ChiefHeadAddPage } from './pages/chief/ChiefHeadAddPage';
+import { ChiefHeadManagePage } from './pages/chief/ChiefHeadManagePage';
+import { ChiefPendingBranchPage } from './pages/chief/ChiefPendingBranchPage';
+import { ChiefBranchAllocationPage } from './pages/chief/ChiefBranchAllocationPage';
+import { ChiefAddAffiliatePage } from './pages/chief/ChiefAddAffiliatePage';
+import { HeadNewDashboardPage } from './pages/head/HeadNewDashboardPage';
+import { HeadClassicDashboardPage } from './pages/head/HeadClassicDashboardPage';
+import { HeadInventoryManagePage } from './pages/head/HeadInventoryManagePage';
+import { HeadRecycleManagePage } from './pages/head/HeadRecycleManagePage';
+import { HeadBranchAddPage } from './pages/head/HeadBranchAddPage';
+import { HeadBranchManagePage } from './pages/head/HeadBranchManagePage';
+import { HeadPayinStatusPage } from './pages/head/HeadPayinStatusPage';
+import { HeadPayoutStatusPage } from './pages/head/HeadPayoutStatusPage';
+import { HeadCurrencyOverridePage } from './pages/head/HeadCurrencyOverridePage';
+import { SharedProfileRatesPage } from './pages/shared/SharedProfileRatesPage';
+import { SharedBalanceLimitPage } from './pages/shared/SharedBalanceLimitPage';
+import { SharedDeductRequestsPage } from './pages/shared/SharedDeductRequestsPage';
+import { SharedResolvedNotificationsPage } from './pages/shared/SharedResolvedNotificationsPage';
+import { SharedBalanceReportPage } from './pages/shared/SharedBalanceReportPage';
+import { SharedPayinPayoutReportPage } from './pages/shared/SharedPayinPayoutReportPage';
 
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { isAuthenticated } = usePartner();
@@ -28,7 +51,7 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
 };
 
 const AppRoutes: React.FC = () => {
-  const { isAuthenticated } = usePartner();
+  const { isAuthenticated, activeAccount } = usePartner();
 
   return (
     <Routes>
@@ -36,7 +59,7 @@ const AppRoutes: React.FC = () => {
         path="/"
         element={
           <Navigate
-            to={isAuthenticated ? '/commerce-partner/commerce-dashboard' : '/login'}
+            to={isAuthenticated ? activeAccount.dashboardRoute : '/login'}
             replace
           />
         }
@@ -44,6 +67,7 @@ const AppRoutes: React.FC = () => {
       <Route path="/login" element={<LoginPage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
 
+      {/* Commerce Partner Portal */}
       <Route
         path="/commerce-partner"
         element={
@@ -68,11 +92,66 @@ const AppRoutes: React.FC = () => {
         <Route path="limit-logs" element={<BalanceRequestPage />} />
       </Route>
 
+      {/* Chief Portal */}
+      <Route
+        path="/chief"
+        element={
+          <ProtectedRoute>
+            <AppShell />
+          </ProtectedRoute>
+        }
+      >
+        <Route index element={<Navigate to="dashboard" replace />} />
+        <Route path="dashboard" element={<ChiefDashboardPage />} />
+        <Route path="manager/add" element={<ChiefManagerAddPage />} />
+        <Route path="manager/manage" element={<ChiefManagerManagePage />} />
+        <Route path="head/add" element={<ChiefHeadAddPage />} />
+        <Route path="head/manage" element={<ChiefHeadManagePage />} />
+        <Route path="head/pending-auto" element={<ChiefPendingBranchPage />} />
+        <Route path="head/allocation" element={<ChiefBranchAllocationPage />} />
+        <Route path="add-affiliate" element={<ChiefAddAffiliatePage />} />
+        <Route path="reports/balance-report" element={<SharedBalanceReportPage />} />
+        <Route path="reports/payin-payout-report" element={<SharedPayinPayoutReportPage />} />
+        <Route path="chat" element={<ChatSystemPage />} />
+        <Route path="sharedUserProfile" element={<SharedProfileRatesPage />} />
+        <Route path="limit" element={<SharedBalanceLimitPage />} />
+        <Route path="limit-logs" element={<SharedDeductRequestsPage />} />
+        <Route path="resolved-notification" element={<SharedResolvedNotificationsPage />} />
+      </Route>
+
+      {/* Head Portal */}
+      <Route
+        path="/head"
+        element={
+          <ProtectedRoute>
+            <AppShell />
+          </ProtectedRoute>
+        }
+      >
+        <Route index element={<Navigate to="New-dashboard" replace />} />
+        <Route path="New-dashboard" element={<HeadNewDashboardPage />} />
+        <Route path="dashboard" element={<HeadClassicDashboardPage />} />
+        <Route path="inventory-management" element={<HeadInventoryManagePage />} />
+        <Route path="recycle-management" element={<HeadRecycleManagePage />} />
+        <Route path="chat" element={<ChatSystemPage />} />
+        <Route path="branch/add" element={<HeadBranchAddPage />} />
+        <Route path="branch/manage" element={<HeadBranchManagePage />} />
+        <Route path="reports/funds/payin/bank" element={<HeadPayinStatusPage />} />
+        <Route path="reports/funds/payout/payout" element={<HeadPayoutStatusPage />} />
+        <Route path="reports/balance-report" element={<SharedBalanceReportPage />} />
+        <Route path="reports/payin-payout-report" element={<SharedPayinPayoutReportPage />} />
+        <Route path="sharedUserProfile" element={<SharedProfileRatesPage />} />
+        <Route path="override-currency-management" element={<HeadCurrencyOverridePage />} />
+        <Route path="limit" element={<SharedBalanceLimitPage />} />
+        <Route path="limit-logs" element={<SharedDeductRequestsPage />} />
+        <Route path="resolved-notification" element={<SharedResolvedNotificationsPage />} />
+      </Route>
+
       <Route
         path="*"
         element={
           <Navigate
-            to={isAuthenticated ? '/commerce-partner/commerce-dashboard' : '/login'}
+            to={isAuthenticated ? activeAccount.dashboardRoute : '/login'}
             replace
           />
         }

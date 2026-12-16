@@ -1,13 +1,20 @@
 import React, { useEffect, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import {
+  ArrowLeftRight,
+  Bell,
   BookOpen,
+  Building2,
+  CheckCircle2,
   ChevronDown,
   Coins,
   CreditCard,
+  FileSpreadsheet,
+  GitBranch,
   Globe,
   History,
   Landmark,
+  LayoutDashboard,
   LayoutGrid,
   Link2,
   LinkIcon,
@@ -17,10 +24,15 @@ import {
   PanelLeftOpen,
   PieChart,
   PlusCircle,
+  Recycle,
   Settings,
+  ShieldCheck,
+  Store,
   Sun,
   User,
+  UserPlus,
   Users,
+  Wallet,
   Webhook,
   X,
 } from 'lucide-react';
@@ -40,7 +52,7 @@ interface NavGroup {
   children?: SubNavItem[];
 }
 
-const NAV_ITEMS: NavGroup[] = [
+const CP_NAV_ITEMS: NavGroup[] = [
   {
     id: 'dashboard',
     label: 'Dashboard',
@@ -138,29 +150,196 @@ const NAV_ITEMS: NavGroup[] = [
   },
 ];
 
+const CHIEF_NAV_ITEMS: NavGroup[] = [
+  {
+    id: 'dashboard',
+    label: 'Dashboard',
+    to: '/chief/dashboard',
+    icon: <LayoutGrid className="w-[18px] h-[18px]" />,
+  },
+  {
+    id: 'manager',
+    label: 'Manager',
+    icon: <Users className="w-[18px] h-[18px]" />,
+    children: [
+      { label: 'Add Manager', to: '/chief/manager/add', icon: <UserPlus className="w-[16px] h-[16px]" /> },
+      { label: 'Manage Manager', to: '/chief/manager/manage', icon: <Users className="w-[16px] h-[16px]" /> },
+    ],
+  },
+  {
+    id: 'head',
+    label: 'Head',
+    icon: <Building2 className="w-[18px] h-[18px]" />,
+    children: [
+      { label: 'Add Head', to: '/chief/head/add', icon: <UserPlus className="w-[16px] h-[16px]" /> },
+      { label: 'Manage Head', to: '/chief/head/manage', icon: <Building2 className="w-[16px] h-[16px]" /> },
+      {
+        label: 'Pending Branch Approval',
+        to: '/chief/head/pending-auto',
+        icon: <CheckCircle2 className="w-[16px] h-[16px]" />,
+      },
+      {
+        label: 'Branch Distribution',
+        to: '/chief/head/allocation',
+        icon: <GitBranch className="w-[16px] h-[16px]" />,
+      },
+      { label: 'Add Affiliate', to: '/chief/add-affiliate', icon: <UserPlus className="w-[16px] h-[16px]" /> },
+    ],
+  },
+  {
+    id: 'reports',
+    label: 'Reports',
+    icon: <PieChart className="w-[18px] h-[18px]" />,
+    children: [
+      { label: 'Balance Report', to: '/chief/reports/balance-report', icon: <Landmark className="w-[16px] h-[16px]" /> },
+      {
+        label: 'Payin Payout Report',
+        to: '/chief/reports/payin-payout-report',
+        icon: <FileSpreadsheet className="w-[16px] h-[16px]" />,
+      },
+    ],
+  },
+  {
+    id: 'chat',
+    label: 'Chats',
+    to: '/chief/chat',
+    icon: <MessageSquare className="w-[18px] h-[18px]" />,
+  },
+  {
+    id: 'setup',
+    label: 'Setup',
+    icon: <Settings className="w-[18px] h-[18px]" />,
+    children: [
+      { label: 'View Profile', to: '/chief/sharedUserProfile', icon: <User className="w-[16px] h-[16px]" /> },
+      { label: 'Balance Management', to: '/chief/limit', icon: <Wallet className="w-[16px] h-[16px]" /> },
+      { label: 'Balance Request', to: '/chief/limit-logs', icon: <History className="w-[16px] h-[16px]" /> },
+      {
+        label: 'Resolved Notifications',
+        to: '/chief/resolved-notification',
+        icon: <Bell className="w-[16px] h-[16px]" />,
+      },
+    ],
+  },
+];
+
+const HEAD_NAV_ITEMS: NavGroup[] = [
+  {
+    id: 'dashboard',
+    label: 'Dashboard',
+    icon: <LayoutGrid className="w-[18px] h-[18px]" />,
+    children: [
+      { label: 'New Dashboard', to: '/head/New-dashboard', icon: <LayoutDashboard className="w-[16px] h-[16px]" /> },
+      { label: 'Dashboard', to: '/head/dashboard', icon: <LayoutGrid className="w-[16px] h-[16px]" /> },
+    ],
+  },
+  {
+    id: 'inventory',
+    label: 'Inventory Management',
+    icon: <Landmark className="w-[18px] h-[18px]" />,
+    children: [
+      {
+        label: 'Inventory Management',
+        to: '/head/inventory-management',
+        icon: <Landmark className="w-[16px] h-[16px]" />,
+      },
+      { label: 'Recycle Management', to: '/head/recycle-management', icon: <Recycle className="w-[16px] h-[16px]" /> },
+    ],
+  },
+  {
+    id: 'chat',
+    label: 'Chats',
+    to: '/head/chat',
+    icon: <MessageSquare className="w-[18px] h-[18px]" />,
+  },
+  {
+    id: 'branch',
+    label: 'Branch Management',
+    icon: <Store className="w-[18px] h-[18px]" />,
+    children: [
+      { label: 'Add Branch', to: '/head/branch/add', icon: <UserPlus className="w-[16px] h-[16px]" /> },
+      { label: 'Manage Branch', to: '/head/branch/manage', icon: <Store className="w-[16px] h-[16px]" /> },
+    ],
+  },
+  {
+    id: 'funds',
+    label: 'Funds Report',
+    icon: <Wallet className="w-[18px] h-[18px]" />,
+    children: [
+      { label: 'Payin Status', to: '/head/reports/funds/payin/bank', icon: <CreditCard className="w-[16px] h-[16px]" /> },
+      {
+        label: 'Payout Status',
+        to: '/head/reports/funds/payout/payout',
+        icon: <ArrowLeftRight className="w-[16px] h-[16px]" />,
+      },
+    ],
+  },
+  {
+    id: 'reports',
+    label: 'Reports',
+    icon: <PieChart className="w-[18px] h-[18px]" />,
+    children: [
+      { label: 'Balance Report', to: '/head/reports/balance-report', icon: <Landmark className="w-[16px] h-[16px]" /> },
+      {
+        label: 'Payin Payout Report',
+        to: '/head/reports/payin-payout-report',
+        icon: <FileSpreadsheet className="w-[16px] h-[16px]" />,
+      },
+    ],
+  },
+  {
+    id: 'settings',
+    label: 'Settings',
+    icon: <Settings className="w-[18px] h-[18px]" />,
+    children: [
+      { label: 'Profile Overview', to: '/head/sharedUserProfile', icon: <User className="w-[16px] h-[16px]" /> },
+      {
+        label: 'Currency Management',
+        to: '/head/override-currency-management',
+        icon: <ShieldCheck className="w-[16px] h-[16px]" />,
+      },
+      { label: 'Balance Management', to: '/head/limit', icon: <Wallet className="w-[16px] h-[16px]" /> },
+      { label: 'Balance Request', to: '/head/limit-logs', icon: <History className="w-[16px] h-[16px]" /> },
+      {
+        label: 'Resolved Notification',
+        to: '/head/resolved-notification',
+        icon: <Bell className="w-[16px] h-[16px]" />,
+      },
+    ],
+  },
+];
+
 interface SidebarProps {
   mobileOpen: boolean;
   onCloseMobile: () => void;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) => {
-  const { darkMode, toggleDarkMode, sidebarCollapsed, toggleSidebarCollapsed } = usePartner();
+  const { activeRole, darkMode, toggleDarkMode, sidebarCollapsed, toggleSidebarCollapsed } = usePartner();
+  const navItems =
+    activeRole === 'chief' ? CHIEF_NAV_ITEMS : activeRole === 'head' ? HEAD_NAV_ITEMS : CP_NAV_ITEMS;
   const location = useLocation();
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({
+    dashboard: true,
     management: true,
+    manager: false,
+    head: false,
+    inventory: false,
+    branch: false,
+    funds: false,
     'portal-management': false,
     reports: false,
     settings: false,
+    setup: false,
   });
 
   // Auto-expand the group containing the active route
   useEffect(() => {
-    for (const item of NAV_ITEMS) {
+    for (const item of navItems) {
       if (item.children?.some((c) => location.pathname.startsWith(c.to))) {
         setExpandedGroups((prev) => ({ ...prev, [item.id]: true }));
       }
     }
-  }, [location.pathname]);
+  }, [location.pathname, navItems]);
 
   const toggleGroup = (id: string) => {
     if (sidebarCollapsed) {
@@ -202,7 +381,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
       {/* Nav List */}
       <nav className="flex flex-col flex-1 min-h-0 pt-2 pb-3 px-2.5 overflow-y-auto">
         <ul className="flex flex-col gap-[5px] m-0 p-0 list-none">
-          {NAV_ITEMS.map((item) => {
+          {navItems.map((item) => {
             if (item.to) {
               return (
                 <li key={item.id} className="min-w-0">

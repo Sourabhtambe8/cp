@@ -72,8 +72,8 @@ export const LoginPage: React.FC = () => {
   const { login, pushToast } = usePartner();
   const navigate = useNavigate();
 
-  const [email, setEmail] = useState('demo.cp@lazerpay.online');
-  const [password, setPassword] = useState('Demo@12345');
+  const [email, setEmail] = useState('cp@demo.com');
+  const [password, setPassword] = useState('121212');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [error, setError] = useState('');
@@ -92,9 +92,13 @@ export const LoginPage: React.FC = () => {
       setError('Password must be at least 4 characters.');
       return;
     }
+    const res = login(email.trim(), password);
+    if (!res.ok) {
+      setError(res.error || 'Incorrect email or password');
+      return;
+    }
     setError('');
-    login(email.trim());
-    navigate('/commerce-partner/commerce-dashboard');
+    navigate(res.route);
   };
 
   return (
@@ -197,6 +201,37 @@ export const LoginPage: React.FC = () => {
             <div className="p-3.5 rounded-xl bg-[#ebf7f5] border border-[#cdeae5] text-center text-[12.5px] font-medium text-[#0f766e] flex items-center justify-center gap-2">
               <ShieldCheck className="w-4 h-4 shrink-0" />
               Your account is protected with enterprise-grade security.
+            </div>
+
+            <div className="pt-2 border-t border-slate-100">
+              <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-400 text-center mb-2">
+                Demo Portal Quick Access (Password: 121212)
+              </div>
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                {[
+                  { label: 'Commerce Partner', email: 'cp@demo.com' },
+                  { label: 'Chief (Demo CC)', email: 'cc@demo.com' },
+                  { label: 'Chief (CC Test)', email: 'cctest@gmail.com' },
+                  { label: 'Head (Demo Head)', email: 'hd@demo.com' },
+                ].map((acc) => (
+                  <button
+                    key={acc.email}
+                    type="button"
+                    onClick={() => {
+                      setEmail(acc.email);
+                      setPassword('121212');
+                      setError('');
+                    }}
+                    className={`px-3 py-1.5 rounded-lg border text-[11.5px] font-semibold transition-colors ${
+                      email.toLowerCase() === acc.email
+                        ? 'bg-[#0d9488] text-white border-[#0d9488]'
+                        : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                    }`}
+                  >
+                    {acc.label}: {acc.email}
+                  </button>
+                ))}
+              </div>
             </div>
           </form>
         </section>

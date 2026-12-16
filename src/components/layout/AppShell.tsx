@@ -12,7 +12,7 @@ export const AppShell: React.FC = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
-  const { metrics } = usePartner();
+  const { activeRole, metrics } = usePartner();
 
   return (
     <div className="min-h-screen flex flex-col bg-[var(--color-bg-page)] text-[var(--color-text-main)] overflow-x-hidden">
@@ -31,7 +31,7 @@ export const AppShell: React.FC = () => {
           Payout {formatCurrency(metrics.payout, 'INR')}
         </span>
         <span className="px-2.5 py-1 rounded-full bg-rose-50 border border-rose-200 text-[11px] font-bold whitespace-nowrap">
-          Royalty {formatCurrency(metrics.royalty, 'INR')}
+          {activeRole === 'commerce-partner' ? 'Royalty' : 'Reward'} {formatCurrency(metrics.royalty, 'INR')}
         </span>
         <span className="px-2.5 py-1 rounded-full bg-indigo-50 border border-indigo-200 text-[11px] font-bold whitespace-nowrap">
           Balance {formatCurrency(metrics.balance, 'INR')}
