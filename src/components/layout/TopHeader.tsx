@@ -17,12 +17,14 @@ interface TopHeaderProps {
   onOpenMobileMenu: () => void;
   onOpenSearch: () => void;
   onOpenNotifications: () => void;
+  onRequestLogout: () => void;
 }
 
 export const TopHeader: React.FC<TopHeaderProps> = ({
   onOpenMobileMenu,
   onOpenSearch,
   onOpenNotifications,
+  onRequestLogout,
 }) => {
   const {
     activeRole,
@@ -289,7 +291,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
 
         {openPopover === 'tz' && (
           <div className="absolute right-0 top-[52px] z-50">
-            <TimezoneHubPopover onClose={() => setOpenPopover(null)} />
+            <TimezoneHubPopover onClose={() => setOpenPopover(null)} onRequestLogout={onRequestLogout} />
           </div>
         )}
 
@@ -298,6 +300,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
             <ProfileMenuPopover
               onClose={() => setOpenPopover(null)}
               onOpenNotifications={onOpenNotifications}
+              onRequestLogout={onRequestLogout}
             />
           </div>
         )}

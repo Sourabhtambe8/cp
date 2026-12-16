@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Eye, Info, RefreshCw, Search } from 'lucide-react';
+import { ArrowRight, Eye, Info, RefreshCw, Search } from 'lucide-react';
 import { usePartner } from '../../services/partnerStore';
 import { Button } from '../../components/common/Button';
 import { Modal } from '../../components/common/Modal';
@@ -23,12 +23,15 @@ export const SharedBalanceLimitPage: React.FC = () => {
   );
   const [search, setSearch] = useState('');
   const [rowsPerPage, setRowsPerPage] = useState(10);
+
   const [selectedActionModal, setSelectedActionModal] = useState<{
     targetType: 'Manager' | 'Head' | 'Branch';
     id: string;
     name: string;
-    action: 'Credit' | 'Debit' | 'Cash Amount';
+    availableLimit: number;
+    action: 'Credit' | 'Debit' | 'Cash Amount' | 'View';
   } | null>(null);
+  const [creditSubTab, setCreditSubTab] = useState<'operational' | 'direct-cash'>('operational');
   const [actionAmount, setActionAmount] = useState('');
   const [actionRemarks, setActionRemarks] = useState('');
 
@@ -74,7 +77,7 @@ export const SharedBalanceLimitPage: React.FC = () => {
 
   const handleConfirmAllocation = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedActionModal) return;
+    if (!selectedActionModal || selectedActionModal.action === 'View') return;
     const amt = Number(actionAmount);
     if (!amt || Number.isNaN(amt) || amt <= 0) {
       pushToast({ type: 'error', title: 'Enter valid amount' });
@@ -92,9 +95,11 @@ export const SharedBalanceLimitPage: React.FC = () => {
     setActionRemarks('');
   };
 
+  const numAmt = Number(actionAmount) || 0;
+
   return (
     <div className="flex flex-col gap-5">
-      {/* Top Your Balance Overview matching step_177_shot_1_head_limit.png */}
+      {/* Top Your Balance Overview */}
       <div className="bg-[var(--color-bg-card)] border border-[var(--color-border)] rounded-2xl p-6 shadow-card">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
           <div>
@@ -284,36 +289,35 @@ export const SharedBalanceLimitPage: React.FC = () => {
                     </td>
                     <td className="py-3 px-3">
                       <div className="flex items-center justify-end gap-1.5">
-                        {(['Credit', 'Debit', 'Cash Amount'] as const).map((act) => (
+                        {(['Credit', 'Debit', 'Cash Amount', 'View'] as const).map((act) => (
                           <button
                             key={act}
                             type="button"
-                            onClick={() =>
+                            onClick={() => {
+                              setCreditSubTab('operational');
+                              setActionAmount('');
+                              setActionRemarks('');
                               setSelectedActionModal({
                                 targetType: activeTab,
                                 id: r.id,
                                 name: r.name,
+                                availableLimit: r.availableLimit,
                                 action: act,
-                              })
-                            }
+                              });
+                            }}
                             className={`px-2.5 py-1 rounded-lg border text-[11.5px] font-semibold transition-colors ${
                               act === 'Credit'
                                 ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
                                 : act === 'Debit'
                                 ? 'border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100'
-                                : 'border-indigo-200 bg-indigo-50 text-[#1d4ed8] hover:bg-indigo-100'
+                                : act === 'Cash Amount'
+                                ? 'border-indigo-200 bg-indigo-50 text-[#1d4ed8] hover:bg-indigo-100'
+                                : 'border-[var(--color-border)] bg-[var(--color-bg-surface)] hover:bg-[var(--color-hover)]'
                             }`}
                           >
                             {act}
                           </button>
                         ))}
-                        <button
-                          type="button"
-                          onClick={() => setLimitsModalOpen(true)}
-                          className="px-2.5 py-1 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-surface)] text-[11.5px] font-semibold hover:bg-[var(--color-hover)]"
-                        >
-                          View
-                        </button>
                       </div>
                     </td>
                   </tr>
@@ -324,7 +328,7 @@ export const SharedBalanceLimitPage: React.FC = () => {
         </div>
       </div>
 
-      {/* View My Limits Modal matching step_177_shot_2_head_limit_view_my_limits_modal.png */}
+      {/* View My Limits Modal */}
       <Modal
         open={limitsModalOpen}
         onClose={() => setLimitsModalOpen(false)}
@@ -388,40 +392,223 @@ export const SharedBalanceLimitPage: React.FC = () => {
         </div>
       </Modal>
 
-      {/* Credit / Debit / Cash Amount Modal */}
+      {/* Exact Live Credit / Debit / Cash Amount / View Modals matching step_261 & step_279 */}
       <Modal
         open={Boolean(selectedActionModal)}
         onClose={() => setSelectedActionModal(null)}
-        title={`${selectedActionModal?.action || ''} — ${selectedActionModal?.name || ''}`}
-        subtitle={`Apply ${selectedActionModal?.action} limit adjustment`}
+        title={
+          selectedActionModal?.action === 'Credit'
+            ? 'Credit & Advance Transfer'
+            : selectedActionModal?.action === 'Debit'
+            ? 'Debit Transfer'
+            : selectedActionModal?.action === 'Cash Amount'
+            ? 'Cash Transfer Limit'
+            : `Balance for ${selectedActionModal?.name || ''}`
+        }
+        subtitle={
+          selectedActionModal?.action === 'Credit'
+            ? `Allocating to ${selectedActionModal.name} (${selectedActionModal.targetType})`
+            : selectedActionModal?.action === 'Debit'
+            ? `Reducing limit from ${selectedActionModal.name} (${selectedActionModal.targetType})`
+            : selectedActionModal?.action === 'Cash Amount'
+            ? `Recovering cash from ${selectedActionModal?.name} (${selectedActionModal?.targetType})`
+            : 'Current balances and complete history'
+        }
+        maxWidthClass="max-w-xl"
       >
-        <form onSubmit={handleConfirmAllocation} className="flex flex-col gap-3.5">
-          <div>
-            <label className="block text-[12px] font-semibold mb-1">Amount (INR) *</label>
-            <input
-              type="number"
-              min="1"
-              value={actionAmount}
-              onChange={(e) => setActionAmount(e.target.value)}
-              placeholder="e.g. 5000"
-              className="w-full h-10 px-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] text-[13px]"
-            />
+        {selectedActionModal?.action === 'View' && (
+          <div className="flex flex-col gap-3 text-[13px]">
+            <div className="p-3.5 rounded-xl bg-[var(--color-bg-surface)] border border-[var(--color-border)] flex justify-between items-center">
+              <div>
+                <div className="text-[11px] uppercase font-bold text-[var(--color-text-muted)]">
+                  Entity: {selectedActionModal.name} ({selectedActionModal.targetType})
+                </div>
+                <div className="text-[18px] font-extrabold text-[#1d4ed8] mt-1 tabular-nums">
+                  Total available: ₹{selectedActionModal.availableLimit.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                </div>
+              </div>
+            </div>
+            <div className="divide-y divide-[var(--color-border)] border border-[var(--color-border)] rounded-xl overflow-hidden">
+              {[
+                { label: 'Available Limit', val: selectedActionModal.availableLimit },
+                { label: 'Total Limit', val: selectedActionModal.availableLimit },
+                { label: 'Distributed Limit', val: 0 },
+                { label: 'Transaction Amount', val: 0 },
+              ].map((row) => (
+                <div key={row.label} className="px-4 py-2.5 flex justify-between bg-[var(--color-bg-card)]">
+                  <span className="font-semibold text-[var(--color-text-muted)]">{row.label}</span>
+                  <span className="font-bold tabular-nums">₹{row.val.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+                </div>
+              ))}
+            </div>
+            <div className="flex justify-end pt-1">
+              <Button type="button" variant="secondary" onClick={() => setSelectedActionModal(null)}>Close</Button>
+            </div>
           </div>
-          <div>
-            <label className="block text-[12px] font-semibold mb-1">Remarks</label>
-            <input
-              type="text"
-              value={actionRemarks}
-              onChange={(e) => setActionRemarks(e.target.value)}
-              placeholder="Optional settlement reference"
-              className="w-full h-10 px-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] text-[13px]"
-            />
-          </div>
-          <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="secondary" onClick={() => setSelectedActionModal(null)}>Cancel</Button>
-            <Button type="submit" variant="primary">Confirm {selectedActionModal?.action}</Button>
-          </div>
-        </form>
+        )}
+
+        {selectedActionModal && selectedActionModal.action !== 'View' && (
+          <form onSubmit={handleConfirmAllocation} className="flex flex-col gap-3.5">
+            {selectedActionModal.action === 'Credit' && (
+              <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-[var(--color-bg-surface)] border border-[var(--color-border)]">
+                <button
+                  type="button"
+                  onClick={() => setCreditSubTab('operational')}
+                  className={`py-2 px-3 rounded-lg text-[12px] font-bold transition-colors ${
+                    creditSubTab === 'operational'
+                      ? 'bg-[#1d4ed8] text-white'
+                      : 'text-[var(--color-text-muted)]'
+                  }`}
+                >
+                  Credit Transfer (Operational)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCreditSubTab('direct-cash')}
+                  className={`py-2 px-3 rounded-lg text-[12px] font-bold transition-colors ${
+                    creditSubTab === 'direct-cash'
+                      ? 'bg-[#1d4ed8] text-white'
+                      : 'text-[var(--color-text-muted)]'
+                  }`}
+                >
+                  Direct Cash Against Credit
+                </button>
+              </div>
+            )}
+
+            {/* Transfer Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-11 items-center gap-2 text-[12px]">
+              <div className="sm:col-span-5 p-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-surface)]">
+                <div className="text-[10px] font-bold uppercase text-[var(--color-text-muted)]">Parent (You)</div>
+                <div className="font-bold mt-0.5">{activeAccount.name}</div>
+                <div className="text-[11px] text-[var(--color-text-muted)] tabular-nums">
+                  Total available: ₹{activeAccount.availableLimit.toLocaleString('en-IN')}
+                </div>
+              </div>
+              <div className="sm:col-span-1 flex justify-center">
+                <ArrowRight className="w-4 h-4 text-[#1d4ed8]" />
+              </div>
+              <div className="sm:col-span-5 p-3 rounded-xl border border-indigo-200 bg-indigo-50/50">
+                <div className="text-[10px] font-bold uppercase text-[#1d4ed8]">Entity</div>
+                <div className="font-bold mt-0.5">{selectedActionModal.name}</div>
+                <div className="text-[11px] text-[#1d4ed8] tabular-nums">
+                  Total available: ₹{selectedActionModal.availableLimit.toLocaleString('en-IN')}
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-[12px] font-semibold mb-1">
+                {selectedActionModal.action === 'Credit'
+                  ? creditSubTab === 'operational'
+                    ? 'Amount to allocate (INR) *'
+                    : 'Advance credit amount to disburse (INR) *'
+                  : selectedActionModal.action === 'Debit'
+                  ? 'Amount to reduce (INR currency) *'
+                  : 'Amount to clawback (INR currency) *'}
+              </label>
+              <input
+                type="number"
+                min="1"
+                value={actionAmount}
+                onChange={(e) => setActionAmount(e.target.value)}
+                placeholder="₹ 0.00 INR"
+                className="w-full h-10 px-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] text-[13px] font-semibold"
+              />
+              <div className="flex flex-wrap gap-1.5 mt-2">
+                {(selectedActionModal.action === 'Credit'
+                  ? [500, 1000, 5000, 25000]
+                  : selectedActionModal.action === 'Debit'
+                  ? [500, 1000, 5000]
+                  : [200, 500, 1000]
+                ).map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => setActionAmount(String(preset))}
+                    className="px-2.5 py-1 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-surface)] text-[11.5px] font-semibold hover:bg-[var(--color-hover)]"
+                  >
+                    {selectedActionModal.action === 'Credit' ? '+' : '-'}₹{preset.toLocaleString('en-IN')}
+                  </button>
+                ))}
+                {selectedActionModal.action === 'Debit' && (
+                  <button
+                    type="button"
+                    onClick={() => setActionAmount(String(Math.max(100, selectedActionModal.availableLimit)))}
+                    className="px-2.5 py-1 rounded-lg border border-rose-200 bg-rose-50 text-rose-700 text-[11.5px] font-semibold"
+                  >
+                    Max reducible
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div>
+              <div className="flex justify-between text-[11.5px] font-semibold mb-1">
+                <span>Remarks (optional)</span>
+                <span className="text-[var(--color-text-muted)]">{actionRemarks.length}/500</span>
+              </div>
+              <input
+                type="text"
+                maxLength={500}
+                value={actionRemarks}
+                onChange={(e) => setActionRemarks(e.target.value)}
+                placeholder="Optional settlement reference"
+                className="w-full h-10 px-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] text-[13px]"
+              />
+            </div>
+
+            {/* CALCULATION preview box */}
+            <div className="p-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] text-[12px] flex justify-between">
+              <span className="font-bold uppercase text-[var(--color-text-muted)]">Calculation</span>
+              <span className="font-bold tabular-nums">
+                New Entity Limit: ₹
+                {(selectedActionModal.action === 'Credit'
+                  ? selectedActionModal.availableLimit + numAmt
+                  : Math.max(0, selectedActionModal.availableLimit - numAmt)
+                ).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+              </span>
+            </div>
+
+            {selectedActionModal.action === 'Credit' && creditSubTab === 'direct-cash' && (
+              <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11.5px] text-amber-800 font-semibold">
+                Warning: This transfer is not recoverable.
+              </div>
+            )}
+
+            {selectedActionModal.action === 'Cash Amount' && (
+              <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 flex items-center justify-between text-[11.5px] text-rose-700 font-semibold">
+                <span>Reset all downlevel cash to ₹0.00</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActionAmount(String(Math.max(100, selectedActionModal.availableLimit)));
+                    pushToast({ type: 'warning', title: 'Clawback Amount Loaded' });
+                  }}
+                  className="px-2.5 py-1 rounded-lg bg-rose-600 text-white text-[11px] font-bold"
+                >
+                  Debit Cash →
+                </button>
+              </div>
+            )}
+
+            <div className="flex justify-end gap-2 pt-2">
+              <Button type="button" variant="secondary" onClick={() => setSelectedActionModal(null)}>Cancel</Button>
+              <Button
+                type="submit"
+                variant={selectedActionModal.action === 'Debit' ? 'danger' : 'primary'}
+              >
+                {selectedActionModal.action === 'Credit'
+                  ? creditSubTab === 'operational'
+                    ? '+ Allocate Limit'
+                    : 'Disburse Advance Credit'
+                  : selectedActionModal.action === 'Debit'
+                  ? 'Reduce Limit'
+                  : 'Submit →'}
+              </Button>
+            </div>
+          </form>
+        )}
       </Modal>
     </div>
   );

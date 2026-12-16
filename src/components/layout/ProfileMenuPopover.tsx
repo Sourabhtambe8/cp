@@ -6,11 +6,13 @@ import { usePartner } from '../../services/partnerStore';
 interface ProfileMenuPopoverProps {
   onClose: () => void;
   onOpenNotifications: () => void;
+  onRequestLogout: () => void;
 }
 
 export const ProfileMenuPopover: React.FC<ProfileMenuPopoverProps> = ({
   onClose,
   onOpenNotifications,
+  onRequestLogout,
 }) => {
   const {
     activeRole,
@@ -19,7 +21,6 @@ export const ProfileMenuPopover: React.FC<ProfileMenuPopoverProps> = ({
     partnerRole,
     darkMode,
     switchAccount,
-    logout,
     scheduleHeadLogout,
     headPayinOnline,
   } = usePartner();
@@ -164,7 +165,7 @@ export const ProfileMenuPopover: React.FC<ProfileMenuPopoverProps> = ({
           type="button"
           onClick={() => {
             onClose();
-            logout();
+            onRequestLogout();
           }}
           className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[12.5px] font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors"
         >

@@ -24,11 +24,21 @@ const TIMEZONES: TimezoneCardDef[] = [
 
 interface TimezoneHubPopoverProps {
   onClose: () => void;
+  onRequestLogout: () => void;
 }
 
-export const TimezoneHubPopover: React.FC<TimezoneHubPopoverProps> = ({ onClose }) => {
-  const { activeTimezone, setActiveTimezone, timeFormat, setTimeFormat, workSeconds, logout, pushToast } =
-    usePartner();
+export const TimezoneHubPopover: React.FC<TimezoneHubPopoverProps> = ({ onClose, onRequestLogout }) => {
+  const {
+    activeRole,
+    headPayinOnline,
+    activeTimezone,
+    setActiveTimezone,
+    timeFormat,
+    setTimeFormat,
+    workSeconds,
+    pushToast,
+  } = usePartner();
+  const blocked = activeRole === 'head' && headPayinOnline;
 
   const formatZoneTime = (iana: string) => {
     try {
@@ -92,15 +102,23 @@ export const TimezoneHubPopover: React.FC<TimezoneHubPopoverProps> = ({ onClose 
         </div>
         <button
           type="button"
+          disabled={blocked}
           onClick={() => {
             onClose();
-            logout();
+            onRequestLogout();
           }}
-          className="mt-2.5 w-full h-8 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[12px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
+          className={`mt-2.5 w-full h-8 rounded-lg text-white text-[12px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors ${
+            blocked ? 'bg-rose-400 cursor-not-allowed opacity-75' : 'bg-rose-600 hover:bg-rose-700'
+          }`}
         >
           <LogOut className="w-3.5 h-3.5" />
           Clock Out &amp; Logout
         </button>
+        {blocked && (
+          <div className="text-[11px] font-semibold text-rose-700 mt-1.5 text-center">
+            A payin is pending. Logout is not allowed right now.
+          </div>
+        )}
       </div>
 
       {/* Global Timezone Cards */}

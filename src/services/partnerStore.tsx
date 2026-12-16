@@ -124,8 +124,10 @@ interface PartnerContextValue {
   toggleHeadPayin: () => void;
   scheduleHeadLogout: () => void;
   addChiefManager: (input: Omit<ChiefManagerEntity, 'id' | 'availableLimit' | 'exposure' | 'netBalance' | 'createdAt'>) => ChiefManagerEntity;
+  updateChiefManager: (id: string, patch: Partial<ChiefManagerEntity>) => void;
   toggleChiefManagerStatus: (id: string) => void;
   addChiefHead: (input: Omit<ChiefHeadEntity, 'id' | 'availableLimit' | 'exposure' | 'netBalance' | 'createdAt' | 'promoCode'>) => ChiefHeadEntity;
+  updateChiefHead: (id: string, patch: Partial<ChiefHeadEntity>) => void;
   toggleChiefHeadStatus: (id: string) => void;
   toggleChiefHeadPromo: (id: string) => void;
   generateHeadPromoCode: (id: string) => string;
@@ -388,6 +390,14 @@ export const PartnerProvider: React.FC<{ children: React.ReactNode }> = ({ child
     [pushToast]
   );
 
+  const updateChiefManager = useCallback(
+    (id: string, patch: Partial<ChiefManagerEntity>) => {
+      setChiefManagers((prev) => prev.map((m) => (m.id === id ? { ...m, ...patch } : m)));
+      pushToast({ type: 'success', title: 'Manager Compart Updated' });
+    },
+    [pushToast]
+  );
+
   const toggleChiefManagerStatus = useCallback(
     (id: string) => {
       setChiefManagers((prev) =>
@@ -412,6 +422,14 @@ export const PartnerProvider: React.FC<{ children: React.ReactNode }> = ({ child
       setChiefHeads((prev) => [created, ...prev]);
       pushToast({ type: 'success', title: 'Head Account Created', description: `${created.name} (${created.flowType})` });
       return created;
+    },
+    [pushToast]
+  );
+
+  const updateChiefHead = useCallback(
+    (id: string, patch: Partial<ChiefHeadEntity>) => {
+      setChiefHeads((prev) => prev.map((h) => (h.id === id ? { ...h, ...patch } : h)));
+      pushToast({ type: 'success', title: 'Head Compart Updated' });
     },
     [pushToast]
   );
@@ -1137,8 +1155,10 @@ export const PartnerProvider: React.FC<{ children: React.ReactNode }> = ({ child
       toggleHeadPayin,
       scheduleHeadLogout,
       addChiefManager,
+      updateChiefManager,
       toggleChiefManagerStatus,
       addChiefHead,
+      updateChiefHead,
       toggleChiefHeadStatus,
       toggleChiefHeadPromo,
       generateHeadPromoCode,
@@ -1222,8 +1242,10 @@ export const PartnerProvider: React.FC<{ children: React.ReactNode }> = ({ child
       toggleHeadPayin,
       scheduleHeadLogout,
       addChiefManager,
+      updateChiefManager,
       toggleChiefManagerStatus,
       addChiefHead,
+      updateChiefHead,
       toggleChiefHeadStatus,
       toggleChiefHeadPromo,
       generateHeadPromoCode,

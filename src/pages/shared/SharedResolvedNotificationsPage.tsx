@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Bell, Eye, RefreshCw, Search, ShieldAlert } from 'lucide-react';
 import { usePartner } from '../../services/partnerStore';
 import { Badge } from '../../components/common/Badge';
@@ -9,6 +10,7 @@ import { formatDateTime } from '../../utils/formatters';
 
 export const SharedResolvedNotificationsPage: React.FC = () => {
   const { activeRole, resolvedNotifications, pushToast } = usePartner();
+  const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<ResolvedPercentageNotification | null>(null);
 
@@ -117,34 +119,81 @@ export const SharedResolvedNotificationsPage: React.FC = () => {
         )}
       </div>
 
+      {/* Request Details Modal matching step_263_shot_2_chief_resolved_notification_view_modal.png */}
       <Modal
         open={Boolean(selected)}
         onClose={() => setSelected(null)}
-        title={`Rate Change Details · ${selected?.displayId || ''}`}
-        subtitle={`${selected?.actorRole || ''} · ${selected?.actorName || ''}`}
+        title="Request Details"
+        subtitle="Full breakdown & blocker resolution"
       >
         {selected && (
-          <div className="flex flex-col gap-3 text-[13px]">
-            <div className="grid grid-cols-2 gap-3">
-              <div className="p-3 rounded-xl bg-[var(--color-bg-surface)] border border-[var(--color-border)]">
-                <div className="text-[11px] font-bold uppercase text-[var(--color-text-muted)]">Previous P2P Rates</div>
-                <div className="mt-1 font-semibold">
-                  Payin {selected.previousRates.p2pPayin}% · Payout {selected.previousRates.p2pPayout}% · FTT {selected.previousRates.p2pFtt}%
+          <div className="flex flex-col gap-4 text-[13px]">
+            <div className="flex items-center justify-between">
+              <div className="text-[12px] font-semibold text-[var(--color-text-muted)]">
+                Requester Type: <strong className="text-[var(--color-text-main)]">{selected.actorRole}</strong>
+              </div>
+              <Badge tone={selected.status === 'Applied' ? 'success' : 'warning'}>{selected.status.toLowerCase()}</Badge>
+            </div>
+
+            <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] p-3.5">
+              <div className="text-[11px] font-bold uppercase text-[var(--color-text-muted)] mb-2">Requested Changes</div>
+              <div className="grid grid-cols-3 gap-2 text-center mb-2">
+                <div className="p-2 rounded-lg bg-[var(--color-bg-card)] border border-[var(--color-border)]">
+                  <div className="text-[10.5px] text-[var(--color-text-muted)]">Payin</div>
+                  <div className="font-bold">{selected.newRates.p2pPayin}%</div>
+                </div>
+                <div className="p-2 rounded-lg bg-[var(--color-bg-card)] border border-[var(--color-border)]">
+                  <div className="text-[10.5px] text-[var(--color-text-muted)]">Payout</div>
+                  <div className="font-bold">{selected.newRates.p2pPayout}%</div>
+                </div>
+                <div className="p-2 rounded-lg bg-[var(--color-bg-card)] border border-[var(--color-border)]">
+                  <div className="text-[10.5px] text-[var(--color-text-muted)]">FTT</div>
+                  <div className="font-bold">{selected.newRates.p2pFtt}%</div>
                 </div>
               </div>
-              <div className="p-3 rounded-xl bg-indigo-50/70 border border-indigo-200">
-                <div className="text-[11px] font-bold uppercase text-[#1d4ed8]">Requested P2P Rates</div>
-                <div className="mt-1 font-bold text-[#1d4ed8]">
-                  Payin {selected.newRates.p2pPayin}% · Payout {selected.newRates.p2pPayout}% · FTT {selected.newRates.p2pFtt}%
+              <div className="grid grid-cols-3 gap-2 text-center">
+                <div className="p-2 rounded-lg bg-[var(--color-bg-card)] border border-[var(--color-border)]">
+                  <div className="text-[10.5px] text-[var(--color-text-muted)]">PA Payin</div>
+                  <div className="font-bold">{selected.newRates.p2aPayin}%</div>
+                </div>
+                <div className="p-2 rounded-lg bg-[var(--color-bg-card)] border border-[var(--color-border)]">
+                  <div className="text-[10.5px] text-[var(--color-text-muted)]">PA Payout</div>
+                  <div className="font-bold">{selected.newRates.p2aPayout}%</div>
+                </div>
+                <div className="p-2 rounded-lg bg-[var(--color-bg-card)] border border-[var(--color-border)]">
+                  <div className="text-[10.5px] text-[var(--color-text-muted)]">PA FTT</div>
+                  <div className="font-bold">{selected.newRates.p2aFtt}%</div>
                 </div>
               </div>
             </div>
+
+            <div className="text-[12px] text-[var(--color-text-muted)]">
+              Timeline: Created on <strong className="text-[var(--color-text-main)]">{formatDateTime(selected.createdAt)}</strong>
+            </div>
+
             {selected.blockerNote && (
-              <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-[12.5px]">
-                <strong>Blocker Resolution Required:</strong> {selected.blockerNote}
+              <div>
+                <div className="text-[11.5px] font-bold uppercase text-[var(--color-text-muted)] mb-1.5">
+                  Blockers (1 total)
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelected(null);
+                    navigate('/chief/head/manage');
+                  }}
+                  className="w-full p-3.5 rounded-xl border border-amber-300 bg-amber-50/70 text-left flex items-center justify-between hover:bg-amber-100/70 transition-colors"
+                >
+                  <div>
+                    <div className="font-bold text-amber-900">HEAD · Demo Head</div>
+                    <div className="text-[11.5px] text-amber-800">Awaiting resolution — tap to update &amp; resolve</div>
+                  </div>
+                  <Badge tone="warning">Pending</Badge>
+                </button>
               </div>
             )}
-            <div className="flex justify-end pt-2">
+
+            <div className="flex justify-end pt-1">
               <Button type="button" variant="secondary" onClick={() => setSelected(null)}>Close</Button>
             </div>
           </div>

@@ -32,6 +32,7 @@ export const ChatSystemPage: React.FC = () => {
   const [selectedThreadId, setSelectedThreadId] = useState<string | null>(threads[0]?.id ?? null);
   const [draft, setDraft] = useState('');
   const [showInfoPanel, setShowInfoPanel] = useState(true);
+  const [showFundDetailsCard, setShowFundDetailsCard] = useState(false);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [inspectTx, setInspectTx] = useState<Transaction | null>(null);
 
@@ -280,8 +281,51 @@ export const ChatSystemPage: React.FC = () => {
               </div>
             </div>
 
-            {/* Messages Timeline */}
+            {/* Messages Timeline + Live Thread Metadata & Show Fund Details Banner matching step_160_shot_1 */}
             <div className="flex-1 p-5 overflow-y-auto flex flex-col gap-3 bg-[var(--color-bg-surface)]">
+              <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-card)] p-4 shadow-xs max-w-md mx-auto w-full">
+                <div className="grid grid-cols-2 gap-y-2 text-[12px]">
+                  <span className="font-semibold text-[var(--color-text-muted)] uppercase text-[10.5px]">ID</span>
+                  <span className="font-bold text-emerald-700 text-right">{activeThread.threadCode}</span>
+                  <span className="font-semibold text-[var(--color-text-muted)] uppercase text-[10.5px]">TYPE</span>
+                  <span className="font-bold text-right">{activeThread.type}</span>
+                  <span className="font-semibold text-[var(--color-text-muted)] uppercase text-[10.5px]">NAME</span>
+                  <span className="font-semibold text-right truncate">{activeThread.queryMessage}</span>
+                  <span className="font-semibold text-[var(--color-text-muted)] uppercase text-[10.5px]">REVIEW STATUS</span>
+                  <span className="font-bold text-right text-[#1d4ed8]">
+                    {activeThread.type === 'PAYOUT' ? 'OWNER_HOLD_REJECT' : 'DISPUTE_ESCALATED'}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowFundDetailsCard((v) => !v)}
+                  className="mt-3 w-full h-9 rounded-xl border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100/70 text-[#1d4ed8] text-[12px] font-bold transition-colors"
+                >
+                  {showFundDetailsCard ? 'Hide Fund Details' : 'Show Fund Details'}
+                </button>
+                {showFundDetailsCard && (
+                  <div className="mt-3 pt-3 border-t border-[var(--color-border)] grid grid-cols-2 gap-y-1.5 text-[12px]">
+                    <span className="text-[var(--color-text-muted)]">Display ID</span>
+                    <span className="font-bold text-right text-[#1d4ed8]">
+                      {linkedTx?.displayId || activeThread.transactionId}
+                    </span>
+                    <span className="text-[var(--color-text-muted)]">Amount</span>
+                    <span className="font-bold text-right">
+                      {linkedTx?.amount || activeThread.amount}
+                    </span>
+                    <span className="text-[var(--color-text-muted)]">Currency</span>
+                    <span className="font-semibold text-right">{linkedTx?.currency || activeThread.currency}</span>
+                    <span className="text-[var(--color-text-muted)]">Mode</span>
+                    <span className="font-semibold text-right">{linkedTx?.paymentMode || 'BANK'}</span>
+                    <span className="text-[var(--color-text-muted)]">User ID</span>
+                    <span className="font-semibold text-right">{linkedTx?.userId || 'USR-4821'}</span>
+                    <span className="text-[var(--color-text-muted)]">Account / VPA</span>
+                    <span className="font-semibold text-right truncate">
+                      {linkedTx?.beneficiaryAccount || linkedTx?.inventoryDetails || 'HDFC0001234'}
+                    </span>
+                  </div>
+                )}
+              </div>
               {activeThread.messages.map((msg) => {
                 const isCp = msg.sender === 'CP';
                 const isSys = msg.sender === 'SYSTEM';

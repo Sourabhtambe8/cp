@@ -1,6 +1,6 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CheckCircle2, Clock, MessageSquare, RefreshCw, XCircle } from 'lucide-react';
+import { CheckCircle2, Clock, Download, FileText, MessageSquare, RefreshCw, XCircle } from 'lucide-react';
 import { Modal } from '../common/Modal';
 import { Badge, statusTone } from '../common/Badge';
 import { Button } from '../common/Button';
@@ -20,12 +20,13 @@ export const TransactionDetailModal: React.FC<TransactionDetailModalProps> = ({
   onClose,
   onOpenUser,
 }) => {
-  const { updateTransactionStatus, resendWebhook } = usePartner();
+  const { activeRole, updateTransactionStatus, resendWebhook, pushToast } = usePartner();
   const navigate = useNavigate();
 
   if (!transaction) return null;
 
   const canAction = transaction.reviewStatus !== 'Approved' && transaction.reviewStatus !== 'Rejected';
+  const chatPath = activeRole === 'head' ? '/head/chat' : activeRole === 'chief' ? '/chief/chat' : '/commerce-partner/chat';
 
   return (
     <Modal
@@ -51,7 +52,7 @@ export const TransactionDetailModal: React.FC<TransactionDetailModalProps> = ({
               icon={<MessageSquare className="w-3.5 h-3.5" />}
               onClick={() => {
                 onClose();
-                navigate('/commerce-partner/chat');
+                navigate(chatPath);
               }}
             >
               Open Chat
@@ -194,6 +195,39 @@ export const TransactionDetailModal: React.FC<TransactionDetailModalProps> = ({
             <span className="text-[var(--color-text-body)]">{transaction.remarks}</span>
           </div>
         )}
+
+        {/* File Proof Attachment matching step_197_shot_4 & step_197_shot_5 */}
+        <div className="p-3.5 rounded-xl bg-[var(--color-bg-surface)] border border-[var(--color-border)] flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center justify-center">
+              <FileText className="w-4 h-4" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-[12.5px] font-bold text-[var(--color-text-main)]">File Proof (1)</span>
+                <Badge tone="success">Approved Proof</Badge>
+              </div>
+              <div className="text-[11px] text-[var(--color-text-muted)]">
+                receipt_{transaction.displayId.toLowerCase()}.png · Verified UTR {transaction.utr}
+              </div>
+            </div>
+          </div>
+          <Button
+            type="button"
+            size="xs"
+            variant="secondary"
+            icon={<Download className="w-3.5 h-3.5" />}
+            onClick={() =>
+              pushToast({
+                type: 'success',
+                title: 'Proof Downloaded',
+                description: `receipt_${transaction.displayId.toLowerCase()}.png`,
+              })
+            }
+          >
+            Download
+          </Button>
+        </div>
       </div>
     </Modal>
   );

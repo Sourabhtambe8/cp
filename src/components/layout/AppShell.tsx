@@ -1,10 +1,13 @@
 import React, { useState } from 'react';
 import { Outlet } from 'react-router-dom';
+import { LogOut, AlertCircle } from 'lucide-react';
 import { TopHeader } from './TopHeader';
 import { Sidebar } from './Sidebar';
 import { NotificationDrawer } from './NotificationDrawer';
 import { GlobalSearchModal } from './GlobalSearchModal';
 import { PendingThreadsWidget } from './PendingThreadsWidget';
+import { Modal } from '../common/Modal';
+import { Button } from '../common/Button';
 import { usePartner } from '../../services/partnerStore';
 import { formatCurrency } from '../../utils/formatters';
 
@@ -12,7 +15,10 @@ export const AppShell: React.FC = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
-  const { activeRole, metrics } = usePartner();
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
+  const { activeRole, metrics, headPayinOnline, logout, scheduleHeadLogout } = usePartner();
+
+  const logoutBlocked = activeRole === 'head' && headPayinOnline;
 
   return (
     <div className="min-h-screen flex flex-col bg-[var(--color-bg-page)] text-[var(--color-text-main)] overflow-x-hidden">
@@ -20,6 +26,7 @@ export const AppShell: React.FC = () => {
         onOpenMobileMenu={() => setMobileMenuOpen(true)}
         onOpenSearch={() => setSearchOpen(true)}
         onOpenNotifications={() => setNotifOpen(true)}
+        onRequestLogout={() => setLogoutConfirmOpen(true)}
       />
 
       {/* Mobile metric strip so tablet/mobile users also see live balances */}
@@ -48,6 +55,55 @@ export const AppShell: React.FC = () => {
       <NotificationDrawer open={notifOpen} onClose={() => setNotifOpen(false)} />
       <GlobalSearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />
       <PendingThreadsWidget />
+
+      {/* Exact Logout Confirmation Dialog matching step_206_shot_1_head_profile_logout_dialog.png */}
+      <Modal
+        open={logoutConfirmOpen}
+        onClose={() => setLogoutConfirmOpen(false)}
+        title="Are you sure you want to logout?"
+        subtitle="Your work session will be clocked out and you will be signed out."
+      >
+        <div className="flex flex-col gap-4">
+          {logoutBlocked && (
+            <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-[12.5px] flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
+              <span>
+                <strong>A payin is pending. Logout is not allowed right now.</strong> Turn <strong>Payin OFF</strong> from the header toggle first.
+              </span>
+            </div>
+          )}
+
+          <div className="flex flex-wrap justify-end gap-2 pt-1">
+            <Button type="button" variant="secondary" onClick={() => setLogoutConfirmOpen(false)}>
+              Cancel
+            </Button>
+            {activeRole === 'head' && !logoutBlocked && (
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => {
+                  setLogoutConfirmOpen(false);
+                  scheduleHeadLogout();
+                }}
+              >
+                Schedule 5m Logout
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant="danger"
+              disabled={logoutBlocked}
+              icon={<LogOut className="w-4 h-4" />}
+              onClick={() => {
+                setLogoutConfirmOpen(false);
+                logout();
+              }}
+            >
+              Yes, Logout
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 };
