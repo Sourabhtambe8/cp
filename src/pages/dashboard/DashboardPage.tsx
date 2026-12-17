@@ -4,7 +4,6 @@ import {
   ArrowDownLeft,
   ArrowUpDown,
   ArrowUpRight,
-  CheckCircle2,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -12,10 +11,8 @@ import {
   Download,
   LayoutGrid,
   List,
-  MessageSquare,
   RefreshCw,
   SlidersHorizontal,
-  User,
 } from 'lucide-react';
 import { usePartner } from '../../services/partnerStore';
 import { Badge, statusTone } from '../../components/common/Badge';
@@ -23,6 +20,12 @@ import { Button } from '../../components/common/Button';
 import { PaginationBar } from '../../components/common/PaginationBar';
 import { LinkTransactionPanel } from '../../components/forms/LinkTransactionPanel';
 import { SelfKioskView } from '../../components/forms/SelfKioskView';
+import {
+  ActionColumnItem,
+  ActionRequiredCard,
+  PendingPayinCard,
+  PendingPayoutCard,
+} from '../../components/dashboard/LiveStatusCards';
 import { TransactionDetailModal } from '../../components/modals/TransactionDetailModal';
 import { UserSummaryDrawer } from '../../components/modals/UserSummaryDrawer';
 import { CurrencyCode, Transaction, TransactionType } from '../../types';
@@ -51,7 +54,18 @@ function sortItems<T extends { createdAt: string; amount: number }>(items: T[], 
 }
 
 export const DashboardPage: React.FC = () => {
-  const { transactions, threads, portals, updateThreadStatus, updateTransactionStatus, pushToast } = usePartner();
+  const {
+    transactions,
+    threads,
+    portals,
+    updateThreadStatus,
+    updateTransactionStatus,
+    assignTransactionUserLabel,
+    assignTransactionUserId,
+    togglePayoutProcess,
+    createTransaction,
+    pushToast,
+  } = usePartner();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -100,7 +114,7 @@ export const DashboardPage: React.FC = () => {
 
   // Action Required Filter Popover
   const [actionFilterOpen, setActionFilterOpen] = useState(false);
-  const [actionFilterKind, setActionFilterKind] = useState<'All' | 'Pay-In' | 'Payout' | 'Threads'>('All');
+  const [actionFilterKind, setActionFilterKind] = useState<'All' | 'Pay-In' | 'Payout' | 'Threads' | 'Approval'>('All');
 
   // List view filters
   const [filterPortal, setFilterPortal] = useState('ALL');
@@ -154,11 +168,11 @@ export const DashboardPage: React.FC = () => {
 
   const pendingThreads = useMemo(() => threads.filter((t) => t.status === 'Pending'), [threads]);
 
-  const actionItems = useMemo(() => {
+  const actionItems: ActionColumnItem[] = useMemo(() => {
     const txAction = transactions.filter(
       (t) => t.reviewStatus === 'Action Required' || t.reviewStatus === 'Hold'
     );
-    const items = [
+    const items: ActionColumnItem[] = [
       ...pendingThreads.map((thr) => ({
         kind: 'THREAD' as const,
         id: thr.id,
@@ -173,6 +187,7 @@ export const DashboardPage: React.FC = () => {
         ageLabel: thr.ageLabel,
         status: thr.status,
         linkedTx: transactions.find((tx) => tx.displayId === thr.transactionId) || null,
+        thread: thr,
       })),
       ...txAction
         .filter((tx) => !pendingThreads.some((thr) => thr.transactionId === tx.displayId))
@@ -187,7 +202,7 @@ export const DashboardPage: React.FC = () => {
           message: tx.remarks || 'Requires manual CP review',
           senderRole: tx.category.toUpperCase(),
           createdAt: tx.createdAt,
-          ageLabel: 'Recent',
+          ageLabel: tx.timeAgoLabel || '1m ago',
           status: tx.reviewStatus,
           linkedTx: tx,
         })),
@@ -197,6 +212,7 @@ export const DashboardPage: React.FC = () => {
       if (actionFilterKind === 'Threads') return item.kind === 'THREAD';
       if (actionFilterKind === 'Pay-In') return item.txType === 'PAYIN';
       if (actionFilterKind === 'Payout') return item.txType === 'PAYOUT';
+      if (actionFilterKind === 'Approval') return item.linkedTx?.paidByBranch || item.kind !== 'THREAD';
       return true;
     });
 
@@ -630,42 +646,21 @@ export const DashboardPage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="p-3 flex flex-col gap-2.5 flex-1 max-h-[560px] overflow-y-auto">
+              <div className="p-3.5 flex flex-col gap-3 flex-1 max-h-[600px] overflow-y-auto">
                 {pendingPayins.length === 0 ? (
                   <div className="flex-1 flex items-center justify-center text-[12.5px] text-[var(--color-text-muted)] py-16">
                     No pending pay-ins right now.
                   </div>
                 ) : (
                   pendingPayins.map((tx) => (
-                    <div
+                    <PendingPayinCard
                       key={tx.id}
-                      onClick={() => setSelectedTx(tx)}
-                      className="p-3.5 rounded-xl border border-emerald-200 bg-emerald-50/40 dark:bg-emerald-950/20 cursor-pointer hover:shadow-sm transition-shadow"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-[12.5px] font-extrabold">{tx.displayId}</span>
-                        <span className="text-[13.5px] font-extrabold text-emerald-700 tabular-nums">
-                          {formatCompactCurrency(tx.amount, tx.currency)}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between text-[11.5px] text-[var(--color-text-muted)] mt-1">
-                        <span>{tx.portalName} · {tx.paymentMode}</span>
-                        <span>{tx.userId}</span>
-                      </div>
-                      <div className="flex items-center justify-between mt-2.5 gap-2">
-                        <span className="text-[11px] font-mono text-[var(--color-text-muted)]">UTR: {tx.utr}</span>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            updateTransactionStatus(tx.id, 'Approved', 'Quick approved from Live Status');
-                          }}
-                          className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold"
-                        >
-                          Approve
-                        </button>
-                      </div>
-                    </div>
+                      tx={tx}
+                      onSelect={(item) => setSelectedTx(item)}
+                      onApprove={(txId) => updateTransactionStatus(txId, 'Approved', 'Quick approved from Live Status')}
+                      onReject={(txId) => updateTransactionStatus(txId, 'Rejected', 'Quick rejected from Live Status')}
+                      onOpenUserDrawer={(uid) => setSelectedUserId(uid)}
+                    />
                   ))
                 )}
               </div>
@@ -734,44 +729,23 @@ export const DashboardPage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="p-3 flex flex-col gap-2.5 flex-1 max-h-[560px] overflow-y-auto">
+              <div className="p-3.5 flex flex-col gap-3 flex-1 max-h-[600px] overflow-y-auto">
                 {pendingPayouts.length === 0 ? (
                   <div className="flex-1 flex items-center justify-center text-[12.5px] text-[var(--color-text-muted)] py-16">
                     No pending payouts right now.
                   </div>
                 ) : (
                   pendingPayouts.map((tx) => (
-                    <div
+                    <PendingPayoutCard
                       key={tx.id}
-                      onClick={() => setSelectedTx(tx)}
-                      className="p-3.5 rounded-xl border border-rose-200 bg-rose-50/40 dark:bg-rose-950/20 cursor-pointer hover:shadow-sm transition-shadow"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-[12.5px] font-extrabold">{tx.displayId}</span>
-                        <span className="text-[13.5px] font-extrabold text-rose-700 tabular-nums">
-                          {formatCompactCurrency(tx.amount, tx.currency)}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between text-[11.5px] text-[var(--color-text-muted)] mt-1">
-                        <span>{tx.portalName} · {tx.paymentMode}</span>
-                        <span>{tx.userId}</span>
-                      </div>
-                      <div className="flex items-center justify-between mt-2.5 gap-2">
-                        <span className="text-[11px] font-mono text-[var(--color-text-muted)] truncate">
-                          {tx.beneficiaryAccount || tx.utr}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            updateTransactionStatus(tx.id, 'Approved', 'Payout settled from Live Status');
-                          }}
-                          className="px-2.5 py-1 rounded-lg bg-[#1d4ed8] hover:bg-[#1e40af] text-white text-[11px] font-bold shrink-0"
-                        >
-                          Approve
-                        </button>
-                      </div>
-                    </div>
+                      tx={tx}
+                      onSelect={(item) => setSelectedTx(item)}
+                      onApprove={(txId) => updateTransactionStatus(txId, 'Approved', 'Payout settled from Live Status')}
+                      onReject={(txId) => updateTransactionStatus(txId, 'Rejected', 'Payout rejected from Live Status')}
+                      onToggleProcess={togglePayoutProcess}
+                      onAssignLabel={assignTransactionUserLabel}
+                      onOpenUserDrawer={(uid) => setSelectedUserId(uid)}
+                    />
                   ))
                 )}
               </div>
@@ -817,44 +791,70 @@ export const DashboardPage: React.FC = () => {
                     </button>
 
                     {actionFilterOpen && (
-                      <div className="absolute left-0 mt-1 w-60 rounded-xl bg-[var(--color-bg-card)] border border-[var(--color-border)] shadow-modal p-3 z-20">
-                        <div className="flex flex-col gap-1.5 text-[12px]">
-                          {(['All', 'Pay-In', 'Payout', 'Threads'] as const).map((opt) => (
-                            <button
-                              key={opt}
-                              type="button"
-                              onClick={() => setActionFilterKind(opt)}
-                              className={`flex items-center justify-between px-2.5 py-1.5 rounded-lg ${
-                                actionFilterKind === opt ? 'bg-indigo-50 text-[#1d4ed8] font-bold' : 'hover:bg-[var(--color-hover)]'
-                              }`}
-                            >
-                              <span>{opt}</span>
-                                <span>
-                                  {opt === 'All'
-                                    ? pendingThreads.length
-                                    : opt === 'Threads'
-                                    ? pendingThreads.length
-                                    : opt === 'Pay-In'
-                                    ? pendingThreads.filter((t) => t.type === 'PAYIN').length
-                                    : pendingThreads.filter((t) => t.type === 'PAYOUT').length}
+                      <div className="absolute left-0 mt-1.5 w-[232px] rounded-[12px] bg-[var(--color-bg-card)] border border-[var(--color-border)] shadow-modal z-30 overflow-hidden">
+                        <div className="p-2 flex flex-col gap-0.5 text-[13px]">
+                          {(
+                            [
+                              { key: 'Pay-In', label: 'Pay-In', count: actionItems.filter((i) => i.txType === 'PAYIN').length },
+                              { key: 'Payout', label: 'Payout', count: actionItems.filter((i) => i.txType === 'PAYOUT').length },
+                              { key: 'Threads', label: 'Threads', count: pendingThreads.length },
+                              {
+                                key: 'Approval',
+                                label: 'Approval',
+                                count: transactions.filter((t) => t.reviewStatus === 'Action Required' || t.reviewStatus === 'Hold').length,
+                              },
+                            ] as const
+                          ).map((opt) => {
+                            const checked = actionFilterKind === opt.key;
+                            return (
+                              <button
+                                key={opt.key}
+                                type="button"
+                                onClick={() => setActionFilterKind(checked ? 'All' : opt.key)}
+                                className={`flex items-center justify-between px-3 py-2 rounded-[8px] transition-colors ${
+                                  checked
+                                    ? 'bg-indigo-50/80 dark:bg-indigo-950/40 text-[#1d4ed8] font-semibold'
+                                    : 'text-[#455468] dark:text-slate-200 hover:bg-[var(--color-hover)] font-medium'
+                                }`}
+                              >
+                                <span className="inline-flex items-center gap-2.5">
+                                  <span
+                                    className={`w-4 h-4 rounded-[4px] border flex items-center justify-center text-[10px] ${
+                                      checked
+                                        ? 'bg-[#1b4dff] border-[#1b4dff] text-white'
+                                        : 'bg-[#0e0f110a] border-[#0e0f1129]'
+                                    }`}
+                                  >
+                                    {checked ? '✓' : ''}
+                                  </span>
+                                  <span>{opt.label}</span>
                                 </span>
-                            </button>
-                          ))}
+                                <span className="px-2 py-0.5 rounded-full bg-[var(--color-bg-card)] border border-[#1b38603d] text-[12px] text-[#8897ae] font-medium">
+                                  {opt.count}
+                                </span>
+                              </button>
+                            );
+                          })}
                         </div>
-                        <div className="flex items-center justify-between gap-2 mt-3 pt-2 border-t border-[var(--color-border)]">
+                        <div className="flex items-center justify-between gap-2 px-4 py-3 border-t border-[var(--color-border)]">
                           <button
                             type="button"
                             onClick={() => {
                               setActionFilterKind('All');
                               setActionFilterOpen(false);
                             }}
-                            className="text-[11.5px] font-semibold text-[var(--color-text-muted)] hover:underline"
+                            className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[#455468] dark:text-slate-300 hover:underline"
                           >
-                            Clear All
+                            <RefreshCw className="w-3.5 h-3.5" />
+                            <span>Clear All</span>
                           </button>
-                          <Button size="xs" variant="primary" onClick={() => setActionFilterOpen(false)}>
+                          <button
+                            type="button"
+                            onClick={() => setActionFilterOpen(false)}
+                            className="px-3 py-1 rounded-[8px] bg-[#1b4dff] hover:bg-[#1440df] text-white text-[12px] font-medium shadow-xs"
+                          >
                             Apply
-                          </Button>
+                          </button>
                         </div>
                       </div>
                     )}
@@ -891,87 +891,66 @@ export const DashboardPage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="p-3 flex flex-col gap-3 flex-1 max-h-[560px] overflow-y-auto">
+              <div className="p-3.5 flex flex-col gap-3 flex-1 max-h-[600px] overflow-y-auto">
                 {actionItems.length === 0 ? (
                   <div className="flex-1 flex items-center justify-center text-[12.5px] text-[var(--color-text-muted)] py-16">
                     No action-required items.
                   </div>
                 ) : (
                   actionItems.map((item) => (
-                    <article
+                    <ActionRequiredCard
                       key={item.id}
-                      onClick={() => item.linkedTx && setSelectedTx(item.linkedTx)}
-                      className="p-3.5 rounded-xl bg-[#fef3c7]/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 cursor-pointer hover:shadow-sm transition-shadow"
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-start gap-2.5">
-                          <div className="w-9 h-9 rounded-lg bg-white dark:bg-slate-800 border border-amber-200 flex items-center justify-center text-[9px] font-extrabold text-[var(--color-text-muted)] shrink-0">
-                            THREAD▸
-                          </div>
-                          <div>
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="text-[13px] font-extrabold text-[var(--color-text-main)]">
-                                {item.code}
-                              </span>
-                              <span className="px-2 py-0.5 rounded-full bg-indigo-100 text-[#1d4ed8] text-[10.5px] font-bold">
-                                {item.portalName}
-                              </span>
-                            </div>
-                            <p className="text-[12px] text-[var(--color-text-body)] mt-0.5">{item.message}</p>
-                          </div>
-                        </div>
-
-                        <div className="text-right shrink-0">
-                          <div className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--color-text-main)]">
-                            <User className="w-3 h-3" /> {item.senderRole}
-                          </div>
-                          <div className="text-[10.5px] text-[var(--color-text-muted)] mt-0.5">
-                            {formatDateTime(item.createdAt)}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center justify-between mt-3">
-                        <div className="flex items-center gap-2">
-                          <span className="text-[11px] font-extrabold text-amber-700 uppercase">
-                            {item.status}
-                          </span>
-                          <span className="px-2 py-0.5 rounded-full bg-indigo-100 text-[#1d4ed8] text-[10.5px] font-bold">
-                            {item.ageLabel}
-                          </span>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            navigate(`/commerce-partner/chat?thread=${item.code}`);
-                          }}
-                          className="px-2.5 py-1 rounded-lg bg-indigo-100 hover:bg-indigo-200 text-[#1d4ed8] text-[11.5px] font-bold inline-flex items-center gap-1"
-                        >
-                          <MessageSquare className="w-3.5 h-3.5" /> Open Chat
-                        </button>
-                      </div>
-
-                      <div className="mt-2.5 flex items-center justify-between gap-2">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            if (item.kind === 'THREAD') {
-                              updateThreadStatus(item.id, 'Resolved', 'Fund Received');
-                            } else if (item.linkedTx) {
-                              updateTransactionStatus(item.linkedTx.id, 'Approved', 'Fund Received');
-                            }
-                          }}
-                          className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[12px] font-bold inline-flex items-center gap-1.5 shadow-sm"
-                        >
-                          <CheckCircle2 className="w-3.5 h-3.5" /> Fund Received
-                        </button>
-                        <span className="text-[12px] font-extrabold text-[var(--color-text-main)] tabular-nums">
-                          {formatCompactCurrency(item.amount, item.currency)}
-                        </span>
-                      </div>
-                    </article>
+                      item={item}
+                      onSelectTx={(tx) => setSelectedTx(tx)}
+                      onOpenChat={(code) => navigate(`/commerce-partner/chat?thread=${code}`)}
+                      onApproveAction={(it, reason) => {
+                        if (it.kind === 'THREAD') {
+                          updateThreadStatus(it.id, 'Resolved', reason);
+                        }
+                        if (it.linkedTx) {
+                          updateTransactionStatus(it.linkedTx.id, 'Approved', reason);
+                        }
+                      }}
+                      onRejectAction={(it, reason) => {
+                        if (it.kind === 'THREAD') {
+                          updateThreadStatus(it.id, 'Rejected', reason);
+                        }
+                        if (it.linkedTx) {
+                          updateTransactionStatus(it.linkedTx.id, 'Rejected', reason);
+                        }
+                      }}
+                      onAssignUserId={assignTransactionUserId}
+                      onAssignUserLabel={assignTransactionUserLabel}
+                      onSendAsNewPayout={(it) => {
+                        const matchedPortal = portals.find((p) => p.name === it.portalName) ?? portals[0];
+                        createTransaction({
+                          type: 'PAYOUT',
+                          portalId: matchedPortal.id,
+                          userId: it.linkedTx?.userId || 'USR-4821',
+                          userType: 'Existing User',
+                          amount: it.amount,
+                          currency: it.currency as CurrencyCode,
+                          paymentMode: it.linkedTx?.paymentMode || 'IMPS',
+                          utr: `NEW${Math.floor(10000000 + Math.random() * 89999999)}`,
+                          category: 'Manual',
+                          beneficiaryAccount: it.linkedTx?.beneficiaryAccount || it.linkedTx?.accountNo,
+                          remarks: `Re-queued as new payout from ${it.code}`,
+                          initialStatus: 'Pending',
+                        });
+                        if (it.kind === 'THREAD') {
+                          updateThreadStatus(it.id, 'Resolved', 'Sent as new payout');
+                        }
+                        if (it.linkedTx) {
+                          updateTransactionStatus(it.linkedTx.id, 'Rejected', 'Replaced by new payout');
+                        }
+                        pushToast({
+                          type: 'success',
+                          title: 'Sent as New Payout',
+                          description: `Created fresh payout from ${it.code} in Pending Payout queue.`,
+                        });
+                      }}
+                      onOpenUserDrawer={(uid) => setSelectedUserId(uid)}
+                    />
                   ))
                 )}
               </div>

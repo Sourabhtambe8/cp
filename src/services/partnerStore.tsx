@@ -154,6 +154,11 @@ interface PartnerContextValue {
   refreshNotifications: () => void;
   createTransaction: (input: CreateTransactionInput) => Transaction;
   updateTransactionStatus: (txId: string, status: ReviewStatus, notes?: string) => void;
+  assignTransactionUserLabel: (txId: string, label: 'VIP' | 'Repeated' | 'High Risk' | 'Verified') => void;
+  assignTransactionUserId: (txId: string, userId: string) => void;
+  togglePayoutProcess: (txId: string, mode: 'process' | 'send-for-payout') => void;
+  updateTransactionAmount: (txId: string, amount: number) => void;
+  uploadTransactionSnapshot: (txId: string, fileName: string) => void;
   resendWebhook: (txId: string) => void;
   createPortal: (
     portal: Omit<
@@ -255,6 +260,32 @@ export const PartnerProvider: React.FC<{ children: React.ReactNode }> = ({ child
     const timer = window.setInterval(() => {
       setWorkSeconds((prev) => prev + 1);
       setHeadCooldownSec((prev) => (prev > 0 ? prev - 1 : 0));
+      setTransactions((prev) => {
+        const hasTicking = prev.some(
+          (t) =>
+            (t.payoutProcessState === 'processing' && (t.payoutTimerSeconds ?? 0) > 0) ||
+            (t.paidByBranch && (t.branchCountdownSec ?? 0) > 0 && t.reviewStatus === 'Action Required')
+        );
+        if (!hasTicking) return prev;
+        return prev.map((t) => {
+          let next = t;
+          if (t.payoutProcessState === 'processing' && (t.payoutTimerSeconds ?? 0) > 0) {
+            const left = (t.payoutTimerSeconds ?? 1) - 1;
+            next = {
+              ...next,
+              payoutTimerSeconds: left,
+              payoutProcessState: left === 0 ? 'sent' : 'processing',
+            };
+          }
+          if (t.paidByBranch && (t.branchCountdownSec ?? 0) > 0 && t.reviewStatus === 'Action Required') {
+            next = {
+              ...next,
+              branchCountdownSec: Math.max(0, (t.branchCountdownSec ?? 1) - 1),
+            };
+          }
+          return next;
+        });
+      });
       setHeadScheduledLogoutSec((prev) => {
         if (prev === 1) {
           localStorage.setItem('lazerpay_cp_auth', 'false');
@@ -812,6 +843,110 @@ export const PartnerProvider: React.FC<{ children: React.ReactNode }> = ({ child
     [metrics.balance, pushToast, transactions]
   );
 
+  const assignTransactionUserLabel = useCallback(
+    (txId: string, label: 'VIP' | 'Repeated' | 'High Risk' | 'Verified') => {
+      setTransactions((prev) =>
+        prev.map((t) => (t.id === txId ? { ...t, userLabel: label, updatedAt: new Date().toISOString() } : t))
+      );
+      pushToast({
+        type: 'success',
+        title: 'User Label Assigned',
+        description: `Assigned "${label}" label to transaction.`,
+      });
+    },
+    [pushToast]
+  );
+
+  const assignTransactionUserId = useCallback(
+    (txId: string, userId: string) => {
+      const cleaned = userId.trim();
+      if (!cleaned) return;
+      setTransactions((prev) =>
+        prev.map((t) => (t.id === txId ? { ...t, userId: cleaned, updatedAt: new Date().toISOString() } : t))
+      );
+      pushToast({
+        type: 'success',
+        title: 'User ID Assigned',
+        description: `Linked user ${cleaned}. Click "Mark As Done" to approve.`,
+      });
+    },
+    [pushToast]
+  );
+
+  const togglePayoutProcess = useCallback(
+    (txId: string, mode: 'process' | 'send-for-payout') => {
+      setTransactions((prev) =>
+        prev.map((t) =>
+          t.id === txId
+            ? {
+                ...t,
+                transactionStatus: 'Processing',
+                payoutProcessState: mode === 'process' ? 'processing' : 'sent',
+                payoutTimerSeconds: mode === 'process' ? 172 : 0,
+                updatedAt: new Date().toISOString(),
+              }
+            : t
+        )
+      );
+      pushToast({
+        type: 'info',
+        title: mode === 'process' ? 'Payout Timer Started' : 'Sent for Payout',
+        description:
+          mode === 'process'
+            ? 'Verification countdown (02:52) started.'
+            : 'Dispatched to payout processing desk.',
+      });
+    },
+    [pushToast]
+  );
+
+  const updateTransactionAmount = useCallback(
+    (txId: string, amount: number) => {
+      if (!Number.isFinite(amount) || amount <= 0) return;
+      setTransactions((prev) =>
+        prev.map((t) =>
+          t.id === txId
+            ? {
+                ...t,
+                amount,
+                convertedAmount: Math.round(amount * t.conversionRate * 100) / 100,
+                updatedAt: new Date().toISOString(),
+              }
+            : t
+        )
+      );
+      pushToast({
+        type: 'success',
+        title: 'Amount Updated',
+        description: `Transaction amount adjusted to ${amount.toLocaleString('en-IN')}.`,
+      });
+    },
+    [pushToast]
+  );
+
+  const uploadTransactionSnapshot = useCallback(
+    (txId: string, fileName: string) => {
+      setTransactions((prev) =>
+        prev.map((t) =>
+          t.id === txId
+            ? {
+                ...t,
+                snapshotName: fileName,
+                attachmentCount: (t.attachmentCount ?? 0) + 1,
+                updatedAt: new Date().toISOString(),
+              }
+            : t
+        )
+      );
+      pushToast({
+        type: 'success',
+        title: 'Snapshot Uploaded',
+        description: `Attached "${fileName}".`,
+      });
+    },
+    [pushToast]
+  );
+
   const resendWebhook = useCallback(
     (txId: string) => {
       const target = transactions.find((t) => t.id === txId);
@@ -1185,6 +1320,11 @@ export const PartnerProvider: React.FC<{ children: React.ReactNode }> = ({ child
       refreshNotifications,
       createTransaction,
       updateTransactionStatus,
+      assignTransactionUserLabel,
+      assignTransactionUserId,
+      togglePayoutProcess,
+      updateTransactionAmount,
+      uploadTransactionSnapshot,
       resendWebhook,
       createPortal,
       togglePortalStatus,
@@ -1270,6 +1410,11 @@ export const PartnerProvider: React.FC<{ children: React.ReactNode }> = ({ child
       refreshNotifications,
       createTransaction,
       updateTransactionStatus,
+      assignTransactionUserLabel,
+      assignTransactionUserId,
+      togglePayoutProcess,
+      updateTransactionAmount,
+      uploadTransactionSnapshot,
       resendWebhook,
       createPortal,
       togglePortalStatus,
